@@ -885,3 +885,39 @@ body.mode-races {
   transform: translateX(-50%) translateY(0);
   opacity: 1;
 }
+
+/* Google Health Sync Controls */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hero-banner .health-pill {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.2);
+  color: #ecfdf5;
+}
+
+.hero-banner .health-pill:hover {
+  background: rgba(16, 185, 129, 0.32);
+}
+
+.hero-banner .health-pill.is-syncing {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.full-width-btn {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  border-color: var(--done-border);
+  background: var(--done-bg);
+  color: var(--done-dark);
+}
+
+.full-width-btn:active {
+  transform: scale(0.98);
+}

@@ -3,7 +3,8 @@ const STORAGE_KEY_SETTINGS = "runTrackerSettings_v1";
 
 let syncSettings = {
   firebaseUrl: "",
-  secretCode: ""
+  secretCode: "",
+  googleClientId: ""
 };
 
 function loadSyncSettings() {
@@ -14,6 +15,8 @@ function loadSyncSettings() {
 
   document.getElementById("firebaseUrlInput").value = syncSettings.firebaseUrl || "";
   document.getElementById("firebaseSecretCodeInput").value = syncSettings.secretCode || "";
+  const clientEl = document.getElementById("googleClientIdInput");
+  if (clientEl) clientEl.value = syncSettings.googleClientId || "";
   updateSyncStatusLabel();
 }
 
@@ -24,8 +27,10 @@ function toggleSettingsDrawer() {
 function saveSettings() {
   const url = document.getElementById("firebaseUrlInput").value.trim().replace(/\/+$/, "");
   const code = document.getElementById("firebaseSecretCodeInput").value.trim();
+  const clientEl = document.getElementById("googleClientIdInput");
+  const googleClientId = clientEl ? clientEl.value.trim() : "";
 
-  syncSettings = { firebaseUrl: url, secretCode: code };
+  syncSettings = { firebaseUrl: url, secretCode: code, googleClientId };
   localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(syncSettings));
   toggleSettingsDrawer();
   updateSyncStatusLabel();

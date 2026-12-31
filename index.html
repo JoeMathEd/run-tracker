@@ -14,7 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=5">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
   <div class="app-shell">
@@ -29,9 +30,14 @@
               <span class="sync-status" id="syncStatusLabel" onclick="manualSyncNow()" title="Tap to sync now">📴 Local storage only</span>
             </div>
           </div>
-          <button class="settings-pill" onclick="toggleSettingsDrawer()" id="settingsPillButton">
-            ⚙ Settings
-          </button>
+          <div class="header-actions">
+            <button class="settings-pill health-pill" onclick="syncGoogleHealth('recent')" id="healthSyncBtn" title="Sync recent runs from Google Health">
+              ↻ Health
+            </button>
+            <button class="settings-pill" onclick="toggleSettingsDrawer()" id="settingsPillButton">
+              ⚙ Settings
+            </button>
+          </div>
         </div>
       </div>
 
@@ -50,8 +56,19 @@
                 Use the same Firebase URL and passcode on your phone and PC to keep runs and races synced in real time.
               </span>
             </div>
+            <div class="field-group full">
+              <label for="googleClientIdInput">Google Health OAuth Client ID (Stored locally)</label>
+              <input type="text" id="googleClientIdInput" placeholder="1234567890-xxxx.apps.googleusercontent.com">
+              <span class="field-hint">
+                Web Client ID from Google Cloud Console (Google Health API enabled). Stored only in this browser.
+              </span>
+            </div>
           </div>
           <button class="save-settings-btn" onclick="saveSettings()">Save &amp; Sync Settings</button>
+
+          <button type="button" class="secondary-btn full-width-btn" id="healthBackfillBtn" onclick="syncGoogleHealth('full')">
+            📥 Import Full Run History from Google Health
+          </button>
 
           <div class="backup-row">
             <button type="button" class="text-action-btn" onclick="exportDataJson()">⬇ Export JSON</button>
@@ -296,9 +313,10 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=4"></script>
-  <script src="js/calendar.js?v=4"></script>
-  <script src="js/races.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/sync.js?v=5"></script>
+  <script src="js/health.js?v=5"></script>
+  <script src="js/calendar.js?v=5"></script>
+  <script src="js/races.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
