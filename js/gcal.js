@@ -1,5 +1,6 @@
 const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const GCAL_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+const DEFAULT_START_HOUR = 8; // 8:00 AM local time
 
 let gcalAccessToken = "";
 let gcalTokenExpiresAt = 0;
@@ -44,15 +45,29 @@ function requestGoogleCalendarToken() {
   });
 }
 
-function addDaysToDateKey(dateKey, days) {
-  const d = fromDateKey(dateKey);
-  d.setDate(d.getDate() + days);
-  return toDateKey(d);
-}
-
 function formatLocalDateTimeISO(dateObj) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}:${pad(dateObj.getSeconds())}`;
+}
+
+function buildTimedWindow(dateKey, startTimeStr, durationMinutes) {
+  let hh = DEFAULT_START_HOUR;
+  let mm = 0;
+  if (startTimeStr && /^\d{2}:\d{2}$/.test(startTimeStr)) {
+    [hh, mm] = startTimeStr.split(":").map(Number);
+  }
+
+  const startDt = fromDateKey(dateKey);
+  startDt.setHours(hh, mm, 0, 0);
+
+  const safeMin = Math.max(15, Math.ceil(Number(durationMinutes) || 30));
+  const endDt = new Date(startDt.getTime() + safeMin * 60000);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Boise";
+
+  return {
+    start: { dateTime: formatLocalDateTimeISO(startDt), timeZone: tz },
+    end: { dateTime: formatLocalDateTimeISO(endDt), timeZone: tz }
+  };
 }
 
 function buildRunCalendarEvent(dateKey, run) {
@@ -73,11 +88,13 @@ function buildRunCalendarEvent(dateKey, run) {
     `Synced from Run Tracker`
   ].join("\n");
 
+  const { start, end } = buildTimedWindow(dateKey, "", run.durationMin);
+
   return {
     summary,
     description,
-    start: { date: dateKey },
-    end: { date: addDaysToDateKey(dateKey, 1) }
+    start,
+    end
   };
 }
 
@@ -98,31 +115,19 @@ function buildRaceCalendarEvent(race) {
   if (race.url) lines.push(`URL: ${race.url}`);
   lines.push("Synced from Run Tracker");
 
-  const eventObj = {
+  const estMinutes = race.resultMin
+    ? Math.max(30, Math.ceil(race.resultMin))
+    : Math.max(45, Math.round((Number(race.distance) || 13.1) * 11));
+
+  const { start, end } = buildTimedWindow(race.date, race.startTime, estMinutes);
+
+  return {
     summary,
     location: race.location || "",
-    description: lines.join("\n")
+    description: lines.join("\n"),
+    start,
+    end
   };
-
-  if (race.startTime && /^\d{2}:\d{2}$/.test(race.startTime)) {
-    const [hh, mm] = race.startTime.split(":").map(Number);
-    const startDt = fromDateKey(race.date);
-    startDt.setHours(hh, mm, 0, 0);
-
-    const estMinutes = race.resultMin
-      ? Math.max(30, Math.ceil(race.resultMin))
-      : Math.max(45, Math.round((Number(race.distance) || 13.1) * 11));
-    const endDt = new Date(startDt.getTime() + estMinutes * 60000);
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Boise";
-
-    eventObj.start = { dateTime: formatLocalDateTimeISO(startDt), timeZone: tz };
-    eventObj.end = { dateTime: formatLocalDateTimeISO(endDt), timeZone: tz };
-  } else {
-    eventObj.start = { date: race.date };
-    eventObj.end = { date: addDaysToDateKey(race.date, 1) };
-  }
-
-  return eventObj;
 }
 
 function buildGoogleCalendarTemplateUrl(eventObj) {
@@ -147,8 +152,9 @@ function buildGoogleCalendarTemplateUrl(eventObj) {
 
 async function upsertGoogleCalendarEvent(accessToken, eventObj, existingEventId) {
   if (existingEventId) {
-    const patchRes = await fetch(`${GCAL_EVENTS_URL}/${encodeURIComponent(existingEventId)}`, {
-      method: "PATCH",
+    // Use PUT so previously all-day events cleanly convert to timed (8:00 AM) events
+    const putRes = await fetch(`${GCAL_EVENTS_URL}/${encodeURIComponent(existingEventId)}`, {
+      method: "PUT",
       headers: {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json"
@@ -156,19 +162,19 @@ async function upsertGoogleCalendarEvent(accessToken, eventObj, existingEventId)
       body: JSON.stringify(eventObj)
     });
 
-    if (patchRes.ok) {
-      const data = await patchRes.json();
+    if (putRes.ok) {
+      const data = await putRes.json();
       return { id: data.id, action: "updated" };
     }
-    if (patchRes.status === 401) {
+    if (putRes.status === 401) {
       gcalAccessToken = "";
       gcalTokenExpiresAt = 0;
       throw new Error("AUTH_EXPIRED");
     }
     // If deleted in Google Calendar (404/410), fall through and create a new event
-    if (patchRes.status !== 404 && patchRes.status !== 410) {
-      const errText = await patchRes.text().catch(() => "");
-      throw new Error(`GCAL_API_${patchRes.status}: ${errText.slice(0, 120)}`);
+    if (putRes.status !== 404 && putRes.status !== 410) {
+      const errText = await putRes.text().catch(() => "");
+      throw new Error(`GCAL_API_${putRes.status}: ${errText.slice(0, 120)}`);
     }
   }
 
@@ -208,7 +214,6 @@ async function pushEventWithFallback(eventObj, existingEventId, btnEl) {
       showToast("Session expired — tap 📅 again to sign in");
       return null;
     }
-    // Open pre-filled Google Calendar event page as a zero-friction fallback
     const url = buildGoogleCalendarTemplateUrl(eventObj);
     window.open(url, "_blank", "noopener");
     if (msg === "NO_CLIENT_ID") {
