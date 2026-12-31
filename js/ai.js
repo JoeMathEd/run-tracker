@@ -108,8 +108,7 @@ async function callGeminiRaceSearch(apiKey, prompt) {
 
 function extractJsonFromGeminiResponse(data) {
   const parts = data?.candidates?.[0]?.content?.parts || [];
-  const rawText = parts.map(p => p.text || "").join("
-").trim();
+  const rawText = parts.map(p => p.text || "").join("\n").trim();
   if (!rawText) throw new Error("Empty response from Gemini");
 
   // Strip accidental markdown fences if present
