@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=5">
+  <link rel="stylesheet" href="css/styles.css?v=6">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
@@ -62,6 +62,17 @@
               <span class="field-hint">
                 Web Client ID from Google Cloud Console (Google Health API enabled). Stored only in this browser.
               </span>
+            </div>
+            <div class="field-group full">
+              <label for="geminiApiKeyInput">Gemini API Key (Stored locally)</label>
+              <input type="password" id="geminiApiKeyInput" placeholder="AIza... or AQ.Ab8...">
+              <span class="field-hint">
+                Used for ✨ Find Races with live Google Search grounding. Stored only in this browser.
+              </span>
+            </div>
+            <div class="field-group full">
+              <label for="defaultLocationInput">Default Race Search Location</label>
+              <input type="text" id="defaultLocationInput" placeholder="e.g. Boise, ID">
             </div>
           </div>
           <button class="save-settings-btn" onclick="saveSettings()">Save &amp; Sync Settings</button>
@@ -205,7 +216,10 @@
       <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Race Stats</h2>
-          <button class="settings-pill race-add-btn" onclick="toggleRaceForm()">+ Add Race</button>
+          <div class="race-header-actions">
+            <button class="settings-pill ai-find-btn" id="toggleAiFinderBtn" onclick="toggleAiRaceFinder()">✨ Find Races</button>
+            <button class="settings-pill race-add-btn" onclick="toggleRaceForm()">+ Add Race</button>
+          </div>
         </div>
 
         <div class="summary-strip">
@@ -231,6 +245,64 @@
           <button type="button" class="filter-chip" data-filter="half" onclick="setRaceFilter('half')">Half</button>
           <button type="button" class="filter-chip" data-filter="marathon" onclick="setRaceFilter('marathon')">Marathon</button>
           <button type="button" class="filter-chip" data-filter="other" onclick="setRaceFilter('other')">Other</button>
+        </div>
+
+        <!-- Collapsible AI Race Finder Panel -->
+        <div id="aiRaceFinderPanel" class="ai-finder-panel" style="display:none;">
+          <div class="ai-finder-header">
+            <span class="ai-finder-title">✨ Find Upcoming Local Races</span>
+            <span class="ai-finder-badge">Google Search Grounded</span>
+          </div>
+
+          <form id="aiRaceSearchForm" onsubmit="searchRacesWithGemini(event)">
+            <div class="form-grid">
+              <div class="field-group">
+                <label for="aiLocationInput">Location</label>
+                <input type="text" id="aiLocationInput" placeholder="Boise, ID" required>
+              </div>
+              <div class="field-group">
+                <label for="aiRadiusInput">Radius</label>
+                <select id="aiRadiusInput">
+                  <option value="25">Within 25 mi</option>
+                  <option value="50" selected>Within 50 mi</option>
+                  <option value="100">Within 100 mi</option>
+                  <option value="250">Within 250 mi</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="aiDistanceInput">Distance</label>
+                <select id="aiDistanceInput">
+                  <option value="half" selected>Half Marathon</option>
+                  <option value="any">Any Distance</option>
+                  <option value="5k">5K</option>
+                  <option value="10k">10K</option>
+                  <option value="marathon">Marathon</option>
+                  <option value="other">Trail / Other</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="aiTimeframeInput">Timeframe</label>
+                <select id="aiTimeframeInput">
+                  <option value="3">Next 3 months</option>
+                  <option value="6" selected>Next 6 months</option>
+                  <option value="12">Next 12 months</option>
+                </select>
+              </div>
+              <div class="field-group full">
+                <label for="aiPromptInput">Extra Details (optional)</label>
+                <input type="text" id="aiPromptInput" placeholder="e.g. scenic trail races, flat PR courses, fall races">
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="primary-btn ai-search-submit-btn" id="aiSearchBtn">✨ Search Races</button>
+              <button type="button" class="secondary-btn" onclick="toggleAiRaceFinder(false)">Close</button>
+            </div>
+          </form>
+
+          <div id="aiRaceResultsStatus" class="ai-results-status"></div>
+          <div id="aiRaceResultsList" class="entries-list"></div>
+          <div id="aiRaceSources" class="ai-sources-row"></div>
         </div>
 
         <!-- Collapsible Add/Edit Race Form -->
@@ -313,10 +385,11 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=5"></script>
-  <script src="js/health.js?v=5"></script>
-  <script src="js/calendar.js?v=5"></script>
-  <script src="js/races.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/sync.js?v=6"></script>
+  <script src="js/health.js?v=6"></script>
+  <script src="js/ai.js?v=6"></script>
+  <script src="js/calendar.js?v=6"></script>
+  <script src="js/races.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>

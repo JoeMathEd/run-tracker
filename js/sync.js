@@ -4,7 +4,9 @@ const STORAGE_KEY_SETTINGS = "runTrackerSettings_v1";
 let syncSettings = {
   firebaseUrl: "",
   secretCode: "",
-  googleClientId: ""
+  googleClientId: "",
+  geminiApiKey: "",
+  defaultLocation: "Boise, ID"
 };
 
 function loadSyncSettings() {
@@ -17,7 +19,24 @@ function loadSyncSettings() {
   document.getElementById("firebaseSecretCodeInput").value = syncSettings.secretCode || "";
   const clientEl = document.getElementById("googleClientIdInput");
   if (clientEl) clientEl.value = syncSettings.googleClientId || "";
+  const geminiEl = document.getElementById("geminiApiKeyInput");
+  if (geminiEl) geminiEl.value = syncSettings.geminiApiKey || "";
+  const locEl = document.getElementById("defaultLocationInput");
+  if (locEl) locEl.value = syncSettings.defaultLocation || "Boise, ID";
+
+  const aiLocEl = document.getElementById("aiLocationInput");
+  if (aiLocEl && !aiLocEl.value) {
+    aiLocEl.value = syncSettings.defaultLocation || "Boise, ID";
+  }
+
   updateSyncStatusLabel();
+  updateSettingsPillLabel();
+}
+
+function updateSettingsPillLabel() {
+  const pill = document.getElementById("settingsPillButton");
+  if (!pill) return;
+  pill.textContent = syncSettings.geminiApiKey ? "⚙ Settings · AI" : "⚙ Settings";
 }
 
 function toggleSettingsDrawer() {
@@ -29,11 +48,20 @@ function saveSettings() {
   const code = document.getElementById("firebaseSecretCodeInput").value.trim();
   const clientEl = document.getElementById("googleClientIdInput");
   const googleClientId = clientEl ? clientEl.value.trim() : "";
+  const geminiEl = document.getElementById("geminiApiKeyInput");
+  const geminiApiKey = geminiEl ? geminiEl.value.trim() : "";
+  const locEl = document.getElementById("defaultLocationInput");
+  const defaultLocation = (locEl ? locEl.value.trim() : "") || "Boise, ID";
 
-  syncSettings = { firebaseUrl: url, secretCode: code, googleClientId };
+  syncSettings = { firebaseUrl: url, secretCode: code, googleClientId, geminiApiKey, defaultLocation };
   localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(syncSettings));
+
+  const aiLocEl = document.getElementById("aiLocationInput");
+  if (aiLocEl) aiLocEl.value = defaultLocation;
+
   toggleSettingsDrawer();
   updateSyncStatusLabel();
+  updateSettingsPillLabel();
 
   if (isCloudConfigured()) {
     manualSyncNow();
