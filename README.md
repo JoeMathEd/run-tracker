@@ -26,6 +26,16 @@ A lightweight, mobile-first web application for logging past and future runs and
 
 ---
 
+## Preview
+
+<p align="center">
+  <img src="run-tracker.gif" alt="Run Tracker App preview" width="320">
+</p>
+
+Live app: [joemathed.github.io/run-tracker](https://joemathed.github.io/run-tracker/)
+
+---
+
 ## Project Structure
 
 ```text
