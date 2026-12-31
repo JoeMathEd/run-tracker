@@ -135,6 +135,7 @@ function renderDayEditor() {
           <div class="entry-sub">${formatMiles(race.distance)} mi · ${timeStr}${paceStr}</div>
         </div>
         <div class="entry-actions">
+          <button type="button" class="icon-btn cal-push-btn ${race.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${race.id}', this)" title="${race.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${race.gcalEventId ? "📅✓" : "📅"}</button>
           <button type="button" class="icon-btn" onclick="switchTab('races')">View</button>
         </div>
       </div>
@@ -150,6 +151,7 @@ function renderDayEditor() {
           <div class="entry-sub">${run.status === "planned" ? "Planned" : "Completed"} · ${paceStr}</div>
         </div>
         <div class="entry-actions">
+          <button type="button" class="icon-btn cal-push-btn ${run.gcalEventId ? "synced" : ""}" onclick="pushRunToGoogleCalendar('${selectedDateKey}', '${run.id}', this)" title="${run.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${run.gcalEventId ? "📅✓" : "📅"}</button>
           <button type="button" class="icon-btn" onclick="editRun('${selectedDateKey}', '${run.id}')">Edit</button>
           <button type="button" class="icon-btn danger" onclick="deleteRun('${selectedDateKey}', '${run.id}')">✕</button>
         </div>
@@ -200,16 +202,19 @@ function renderRunsFeed() {
   const renderRow = (r, isPlanned) => {
     const pace = formatPace(r.durationMin / r.distance);
     return `
-      <button type="button" class="run-row-item ${isPlanned ? "is-planned" : "is-completed"}" onclick="jumpToRunDate('${r.date}')">
-        <div class="run-row-left">
-          <span class="run-row-date">${formatShortDate(r.dateObj)}</span>
-          <span class="run-row-dist">${formatMiles(r.distance)} mi</span>
-        </div>
-        <div class="run-row-right">
-          <span class="run-row-dur">${formatNumber(r.durationMin)}m</span>
-          <span class="run-row-pace">${pace}</span>
-        </div>
-      </button>
+      <div class="run-row-item ${isPlanned ? "is-planned" : "is-completed"}">
+        <button type="button" class="run-row-main" onclick="jumpToRunDate('${r.date}')">
+          <div class="run-row-left">
+            <span class="run-row-date">${formatShortDate(r.dateObj)}</span>
+            <span class="run-row-dist">${formatMiles(r.distance)} mi</span>
+          </div>
+          <div class="run-row-right">
+            <span class="run-row-dur">${formatNumber(r.durationMin)}m</span>
+            <span class="run-row-pace">${pace}</span>
+          </div>
+        </button>
+        <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRunToGoogleCalendar('${r.date}', '${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
+      </div>
     `;
   };
 
@@ -288,12 +293,14 @@ function saveRun(event) {
   }
 
   // Enforce 0 or 1 run per day cleanly while keeping array storage for sync compatibility
+  const existingRun = (appState.runs[selectedDateKey] || [])[0];
   const record = {
     id: editingId || `r_${Date.now()}`,
     date: selectedDateKey,
     distance,
     durationMin,
-    status: currentRunStatus
+    status: currentRunStatus,
+    ...(existingRun && existingRun.gcalEventId ? { gcalEventId: existingRun.gcalEventId } : {})
   };
 
   appState.runs[selectedDateKey] = [record];

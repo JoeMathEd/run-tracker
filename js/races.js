@@ -115,6 +115,7 @@ function saveRace(event) {
     return;
   }
 
+  const existingRace = id ? appState.races.find(r => r.id === id) : null;
   const record = {
     id: id || `race_${Date.now()}`,
     name,
@@ -127,7 +128,8 @@ function saveRace(event) {
     resultRaw: resultRaw || "",
     resultMin,
     status: resultMin && currentRaceStatus === "planned" ? "completed" : currentRaceStatus,
-    notes
+    notes,
+    ...(existingRace && existingRace.gcalEventId ? { gcalEventId: existingRace.gcalEventId } : {})
   };
 
   if (id) {
@@ -201,6 +203,7 @@ function renderRaces() {
               <div class="entry-sub">${details}${linkHtml}</div>
             </div>
             <div class="entry-actions">
+              <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
               <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
               <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
             </div>
@@ -232,6 +235,7 @@ function renderRaces() {
               <div class="entry-sub">${details}${linkHtml}</div>
             </div>
             <div class="entry-actions">
+              <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
               <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
               <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
             </div>
