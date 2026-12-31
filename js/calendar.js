@@ -37,6 +37,14 @@ function selectDate(dateKey) {
   renderDayEditor();
 }
 
+function jumpToRunDate(dateKey) {
+  selectDate(dateKey);
+  const editor = document.getElementById("dayEditorCard");
+  if (editor) {
+    editor.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 function renderCalendar() {
   const monthLabel = document.getElementById("calMonthLabel");
   const grid = document.getElementById("calGrid");
@@ -65,21 +73,27 @@ function renderCalendar() {
     const isSelected = key === selectedDateKey;
     const race = racesByDate[key];
     const dayRuns = appState.runs[key] || [];
-    const totalMiles = dayRuns.reduce((sum, r) => sum + Number(r.distance || 0), 0);
-    const allPlanned = dayRuns.length > 0 && dayRuns.every(r => r.status === "planned");
+    const run = dayRuns.length > 0 ? dayRuns[0] : null;
+    const miles = run ? Number(run.distance || 0) : 0;
+    const isPlanned = run && run.status === "planned";
 
     const classes = ["cal-cell"];
     if (isOther) classes.push("other-month");
     if (isToday) classes.push("today");
     if (isSelected) classes.push("selected");
-    if (race) classes.push("has-race");
+
+    if (race) {
+      classes.push("has-race");
+    } else if (miles > 0) {
+      classes.push(isPlanned ? "has-planned-run" : "has-completed-run");
+    }
 
     let badge = "";
     if (race) {
       const lbl = getShortRaceLabel(race);
       badge = `<span class="cal-miles race">${lbl}</span>`;
-    } else if (totalMiles > 0) {
-      badge = `<span class="cal-miles ${allPlanned ? "planned" : ""}">${formatMiles(totalMiles)}</span>`;
+    } else if (miles > 0) {
+      badge = `<span class="cal-miles ${isPlanned ? "planned" : ""}">${formatMiles(miles)}</span>`;
     }
 
     html += `
@@ -130,7 +144,7 @@ function renderDayEditor() {
   for (const run of dayRuns) {
     const paceStr = formatPace(run.durationMin / run.distance);
     items.push(`
-      <div class="entry-item ${run.status === "planned" ? "planned-item" : ""}">
+      <div class="entry-item ${run.status === "planned" ? "planned-item" : "completed-item"}">
         <div>
           <div class="entry-main">${formatMiles(run.distance)} mi · ${formatNumber(run.durationMin)} min</div>
           <div class="entry-sub">${run.status === "planned" ? "Planned" : "Completed"} · ${paceStr}</div>
@@ -145,7 +159,75 @@ function renderDayEditor() {
 
   list.innerHTML = items.length
     ? items.join("")
-    : `<div class="empty-state">No runs logged for this day yet.</div>`;
+    : `<div class="empty-state">No run logged for this day yet.</div>`;
+}
+
+function renderRunsFeed() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  const nextWeek = new Date(now);
+  nextWeek.setDate(now.getDate() + 7);
+
+  const ninetyDaysAgo = new Date(now);
+  ninetyDaysAgo.setDate(now.getDate() - 90);
+
+  const upcoming = [];
+  const recent = [];
+
+  for (const [dateKey, list] of Object.entries(appState.runs)) {
+    if (!Array.isArray(list) || list.length === 0) continue;
+    const d = fromDateKey(dateKey);
+    for (const run of list) {
+      const item = { ...run, date: dateKey, dateObj: d };
+      const isFutureWithinWeek = d > now && d <= nextWeek;
+      const isTodayPlanned = d.getTime() === now.getTime() && run.status === "planned";
+
+      if (isFutureWithinWeek || isTodayPlanned) {
+        upcoming.push(item);
+      } else if (d <= now && d >= ninetyDaysAgo && run.status !== "planned") {
+        recent.push(item);
+      }
+    }
+  }
+
+  upcoming.sort((a, b) => a.date.localeCompare(b.date));
+  recent.sort((a, b) => b.date.localeCompare(a.date));
+
+  const formatShortDate = (d) =>
+    d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+  const renderRow = (r, isPlanned) => {
+    const pace = formatPace(r.durationMin / r.distance);
+    return `
+      <button type="button" class="run-row-item ${isPlanned ? "is-planned" : "is-completed"}" onclick="jumpToRunDate('${r.date}')">
+        <div class="run-row-left">
+          <span class="run-row-date">${formatShortDate(r.dateObj)}</span>
+          <span class="run-row-dist">${formatMiles(r.distance)} mi</span>
+        </div>
+        <div class="run-row-right">
+          <span class="run-row-dur">${formatNumber(r.durationMin)}m</span>
+          <span class="run-row-pace">${pace}</span>
+        </div>
+      </button>
+    `;
+  };
+
+  const upcomingEl = document.getElementById("upcomingRunsList");
+  upcomingEl.innerHTML = upcoming.length
+    ? upcoming.map(r => renderRow(r, true)).join("")
+    : `<div class="empty-state">No upcoming runs scheduled in the next 7 days.</div>`;
+
+  const recentEl = document.getElementById("recentRunsList");
+  const recentSub = document.getElementById("recentRunsSubtitle");
+  if (recentSub) {
+    recentSub.textContent = recent.length
+      ? `${recent.length} run${recent.length === 1 ? "" : "s"} · Last 90 days`
+      : "Last 90 days";
+  }
+  recentEl.innerHTML = recent.length
+    ? recent.map(r => renderRow(r, false)).join("")
+    : `<div class="empty-state">No completed runs in the last 90 days.</div>`;
 }
 
 function setRunStatus(status) {
@@ -205,25 +287,17 @@ function saveRun(event) {
     return;
   }
 
-  if (!appState.runs[selectedDateKey]) appState.runs[selectedDateKey] = [];
-  const list = appState.runs[selectedDateKey];
+  // Enforce 0 or 1 run per day cleanly while keeping array storage for sync compatibility
+  const record = {
+    id: editingId || `r_${Date.now()}`,
+    date: selectedDateKey,
+    distance,
+    durationMin,
+    status: currentRunStatus
+  };
 
-  if (editingId) {
-    const idx = list.findIndex(r => r.id === editingId);
-    if (idx !== -1) {
-      list[idx] = { ...list[idx], distance, durationMin, status: currentRunStatus };
-    }
-    showToast("Run updated");
-  } else {
-    list.push({
-      id: `r_${Date.now()}`,
-      date: selectedDateKey,
-      distance,
-      durationMin,
-      status: currentRunStatus
-    });
-    showToast("Run saved");
-  }
+  appState.runs[selectedDateKey] = [record];
+  showToast(editingId ? "Run updated" : "Run saved");
 
   persistAndRender();
   resetRunForm();

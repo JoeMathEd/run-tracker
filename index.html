@@ -14,76 +14,83 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
-<body>
+<body class="mode-calendar">
   <div class="app-shell">
-    <!-- Top Card: Header, Settings & Two-Tab Navigation -->
+    <!-- Top Card: Branded Hero Header, Settings, Summary & Two-Tab Navigation -->
     <div class="card header-card">
-      <div class="header-row">
-        <div class="title-group">
-          <h1>Run Tracker</h1>
-          <span class="sync-status" id="syncStatusLabel" onclick="manualSyncNow()" title="Tap to sync now">📴 Local storage only</span>
-        </div>
-        <button class="settings-pill" onclick="toggleSettingsDrawer()" id="settingsPillButton">
-          Settings
-        </button>
-      </div>
-
-      <!-- Collapsible Settings Drawer (Firebase Sync + Backup) -->
-      <div class="settings-drawer" id="settingsDrawer">
-        <div class="settings-grid">
-          <div class="field-group full">
-            <label for="firebaseUrlInput">Firebase Realtime DB URL (Cloud Sync)</label>
-            <input type="url" id="firebaseUrlInput" placeholder="https://YOUR_PROJECT.firebaseio.com/">
+      <div class="hero-banner">
+        <div class="header-row">
+          <div class="brand-group">
+            <img src="icon-192.png" alt="Run Tracker icon" class="header-logo">
+            <div class="title-group">
+              <h1>Run Tracker</h1>
+              <span class="sync-status" id="syncStatusLabel" onclick="manualSyncNow()" title="Tap to sync now">📴 Local storage only</span>
+            </div>
           </div>
-          <div class="field-group full">
-            <label for="firebaseSecretCodeInput">Private Sync Passcode</label>
-            <input type="password" id="firebaseSecretCodeInput" placeholder="YOUR_SECRET">
-            <span class="field-hint">
-              Use the same Firebase URL and passcode on your phone and PC to keep runs and races synced in real time.
-            </span>
+          <button class="settings-pill" onclick="toggleSettingsDrawer()" id="settingsPillButton">
+            ⚙ Settings
+          </button>
+        </div>
+      </div>
+
+      <div class="header-body">
+        <!-- Collapsible Settings Drawer (Firebase Sync + Backup) -->
+        <div class="settings-drawer" id="settingsDrawer">
+          <div class="settings-grid">
+            <div class="field-group full">
+              <label for="firebaseUrlInput">Firebase Realtime DB URL (Cloud Sync)</label>
+              <input type="url" id="firebaseUrlInput" placeholder="https://YOUR_PROJECT.firebaseio.com/">
+            </div>
+            <div class="field-group full">
+              <label for="firebaseSecretCodeInput">Private Sync Passcode</label>
+              <input type="password" id="firebaseSecretCodeInput" placeholder="YOUR_SECRET">
+              <span class="field-hint">
+                Use the same Firebase URL and passcode on your phone and PC to keep runs and races synced in real time.
+              </span>
+            </div>
+          </div>
+          <button class="save-settings-btn" onclick="saveSettings()">Save &amp; Sync Settings</button>
+
+          <div class="backup-row">
+            <button type="button" class="text-action-btn" onclick="exportDataJson()">⬇ Export JSON</button>
+            <button type="button" class="text-action-btn" onclick="document.getElementById('importJsonInput').click()">⬆ Import JSON</button>
+            <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importDataJson(event)">
           </div>
         </div>
-        <button class="save-settings-btn" onclick="saveSettings()">Save &amp; Sync Settings</button>
 
-        <div class="backup-row">
-          <button type="button" class="text-action-btn" onclick="exportDataJson()">⬇ Export JSON</button>
-          <button type="button" class="text-action-btn" onclick="document.getElementById('importJsonInput').click()">⬆ Import JSON</button>
-          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importDataJson(event)">
+        <!-- Quick Rhythm Summary Strip -->
+        <div class="summary-strip">
+          <div class="summary-stat stat-week">
+            <span class="stat-value" id="weekMilesStat">0.0</span>
+            <span class="stat-label">This Week (mi)</span>
+          </div>
+          <div class="summary-stat stat-month">
+            <span class="stat-value" id="monthMilesStat">0.0</span>
+            <span class="stat-label">This Month (mi)</span>
+          </div>
+          <div class="summary-stat stat-race">
+            <span class="stat-value" id="nextRaceStat">—</span>
+            <span class="stat-label">Next Race</span>
+          </div>
         </div>
-      </div>
 
-      <!-- Quick Rhythm Summary Strip -->
-      <div class="summary-strip">
-        <div class="summary-stat">
-          <span class="stat-value" id="weekMilesStat">0.0</span>
-          <span class="stat-label">This Week (mi)</span>
+        <!-- Two-Tab Switcher -->
+        <div class="tab-bar" role="tablist">
+          <button class="tab-btn tab-calendar active" id="tabBtnCalendar" onclick="switchTab('calendar')" role="tab" aria-selected="true">
+            <span class="tab-icon">📅</span> Calendar
+          </button>
+          <button class="tab-btn tab-races" id="tabBtnRaces" onclick="switchTab('races')" role="tab" aria-selected="false">
+            <span class="tab-icon">🏁</span> Races
+          </button>
         </div>
-        <div class="summary-stat">
-          <span class="stat-value" id="monthMilesStat">0.0</span>
-          <span class="stat-label">This Month (mi)</span>
-        </div>
-        <div class="summary-stat">
-          <span class="stat-value" id="nextRaceStat">—</span>
-          <span class="stat-label">Next Race</span>
-        </div>
-      </div>
-
-      <!-- Two-Tab Switcher -->
-      <div class="tab-bar" role="tablist">
-        <button class="tab-btn active" id="tabBtnCalendar" onclick="switchTab('calendar')" role="tab" aria-selected="true">
-          Calendar
-        </button>
-        <button class="tab-btn" id="tabBtnRaces" onclick="switchTab('races')" role="tab" aria-selected="false">
-          Races
-        </button>
       </div>
     </div>
 
     <!-- TAB 1: CALENDAR VIEW -->
     <section id="calendarTab" class="tab-panel active">
-      <div class="card">
+      <div class="card card-accent-cal">
         <div class="cal-nav-row">
           <button class="cal-nav-btn" onclick="changeMonth(-1)" aria-label="Previous month">‹</button>
           <div class="cal-title-wrap">
@@ -108,7 +115,7 @@
       </div>
 
       <!-- Inline Day Editor Card -->
-      <div class="card" id="dayEditorCard">
+      <div class="card card-accent-cal" id="dayEditorCard">
         <div class="card-header">
           <h2 class="card-title" id="selectedDateLabel">Select a date</h2>
           <span class="card-subtitle" id="selectedDateSummary"></span>
@@ -153,26 +160,47 @@
           </div>
         </form>
       </div>
+
+      <!-- Upcoming (7 Days) & Recent Runs (90 Days) One-Per-Row Feed -->
+      <div class="card card-accent-cal" id="runsFeedCard">
+        <div class="feed-section">
+          <div class="card-header">
+            <h2 class="card-title">Upcoming Runs</h2>
+            <span class="card-subtitle">Next 7 days</span>
+          </div>
+          <div id="upcomingRunsList" class="run-rows-list"></div>
+        </div>
+
+        <div class="feed-divider"></div>
+
+        <div class="feed-section">
+          <div class="card-header">
+            <h2 class="card-title">Recent Runs</h2>
+            <span class="card-subtitle" id="recentRunsSubtitle">Last 90 days</span>
+          </div>
+          <div id="recentRunsList" class="run-rows-list"></div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 2: RACES VIEW -->
     <section id="racesTab" class="tab-panel">
-      <div class="card">
+      <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Race Stats</h2>
-          <button class="settings-pill" onclick="toggleRaceForm()">+ Add Race</button>
+          <button class="settings-pill race-add-btn" onclick="toggleRaceForm()">+ Add Race</button>
         </div>
 
         <div class="summary-strip">
-          <div class="summary-stat">
+          <div class="summary-stat stat-race">
             <span class="stat-value" id="raceCountStat">0</span>
             <span class="stat-label">Completed</span>
           </div>
-          <div class="summary-stat">
+          <div class="summary-stat stat-race">
             <span class="stat-value" id="hmPrStat">—</span>
             <span class="stat-label">HM PR (13.1)</span>
           </div>
-          <div class="summary-stat">
+          <div class="summary-stat stat-race">
             <span class="stat-value" id="hmAvgStat">—</span>
             <span class="stat-label">HM Avg</span>
           </div>
@@ -244,20 +272,20 @@
           </div>
 
           <div class="form-actions">
-            <button type="submit" class="primary-btn" id="saveRaceBtn">Save Race</button>
+            <button type="submit" class="primary-btn race-submit-btn" id="saveRaceBtn">Save Race</button>
             <button type="button" class="secondary-btn" onclick="toggleRaceForm(false)">Cancel</button>
           </div>
         </form>
       </div>
 
-      <div class="card">
+      <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Upcoming Races</h2>
         </div>
         <div id="upcomingRacesList" class="entries-list"></div>
       </div>
 
-      <div class="card">
+      <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Past Results</h2>
         </div>
@@ -268,9 +296,9 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=3"></script>
-  <script src="js/calendar.js?v=3"></script>
-  <script src="js/races.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/sync.js?v=4"></script>
+  <script src="js/calendar.js?v=4"></script>
+  <script src="js/races.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>

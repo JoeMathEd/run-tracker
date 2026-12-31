@@ -38,6 +38,8 @@ function switchTab(tab) {
   document.getElementById("tabBtnRaces").classList.toggle("active", !isCal);
   document.getElementById("calendarTab").classList.toggle("active", isCal);
   document.getElementById("racesTab").classList.toggle("active", !isCal);
+  document.body.classList.toggle("mode-calendar", isCal);
+  document.body.classList.toggle("mode-races", !isCal);
 }
 
 function renderSummaryStrip() {
@@ -80,6 +82,7 @@ function renderAll() {
   renderSummaryStrip();
   renderCalendar();
   renderDayEditor();
+  renderRunsFeed();
   renderRaces();
 }
 
