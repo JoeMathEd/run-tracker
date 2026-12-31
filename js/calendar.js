@@ -1,6 +1,6 @@
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
-let selectedDateKey = toDateKey(new Date());
+let selectedDateKey = "";
 let currentRunStatus = "completed";
 
 function changeMonth(delta) {

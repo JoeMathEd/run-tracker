@@ -172,6 +172,7 @@ function showToast(message) {
   toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
+selectedDateKey = toDateKey(new Date());
 loadLocalState();
 loadSyncSettings();
 renderAll();
