@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Run Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1e2340">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Card: Header, Settings & Two-Tab Navigation -->
+    <div class="card header-card">
+      <div class="header-row">
+        <div class="title-group">
+          <h1>Run Tracker</h1>
+          <span class="sync-status" id="syncStatusLabel" onclick="manualSyncNow()" title="Tap to sync now">📴 Local storage only</span>
+        </div>
+        <button class="settings-pill" onclick="toggleSettingsDrawer()" id="settingsPillButton">
+          Settings
+        </button>
+      </div>
+
+      <!-- Collapsible Settings Drawer (Firebase Sync + Backup) -->
+      <div class="settings-drawer" id="settingsDrawer">
+        <div class="settings-grid">
+          <div class="field-group full">
+            <label for="firebaseUrlInput">Firebase Realtime DB URL (Cloud Sync)</label>
+            <input type="url" id="firebaseUrlInput" placeholder="https://YOUR_PROJECT.firebaseio.com/">
+          </div>
+          <div class="field-group full">
+            <label for="firebaseSecretCodeInput">Private Sync Passcode</label>
+            <input type="password" id="firebaseSecretCodeInput" placeholder="YOUR_SECRET">
+            <span class="field-hint">
+              Use the same Firebase URL and passcode on your phone and PC to keep runs and races synced in real time.
+            </span>
+          </div>
+        </div>
+        <button class="save-settings-btn" onclick="saveSettings()">Save &amp; Sync Settings</button>
+
+        <div class="backup-row">
+          <button type="button" class="text-action-btn" onclick="exportDataJson()">⬇ Export JSON</button>
+          <button type="button" class="text-action-btn" onclick="document.getElementById('importJsonInput').click()">⬆ Import JSON</button>
+          <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none;" onchange="importDataJson(event)">
+        </div>
+      </div>
+
+      <!-- Quick Rhythm Summary Strip -->
+      <div class="summary-strip">
+        <div class="summary-stat">
+          <span class="stat-value" id="weekMilesStat">0.0</span>
+          <span class="stat-label">This Week (mi)</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-value" id="monthMilesStat">0.0</span>
+          <span class="stat-label">This Month (mi)</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-value" id="nextRaceStat">—</span>
+          <span class="stat-label">Next Race</span>
+        </div>
+      </div>
+
+      <!-- Two-Tab Switcher -->
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" id="tabBtnCalendar" onclick="switchTab('calendar')" role="tab" aria-selected="true">
+          Calendar
+        </button>
+        <button class="tab-btn" id="tabBtnRaces" onclick="switchTab('races')" role="tab" aria-selected="false">
+          Races
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 1: CALENDAR VIEW -->
+    <section id="calendarTab" class="tab-panel active">
+      <div class="card">
+        <div class="cal-nav-row">
+          <button class="cal-nav-btn" onclick="changeMonth(-1)" aria-label="Previous month">‹</button>
+          <div class="cal-title-wrap">
+            <h2 id="calMonthLabel">December 2026</h2>
+            <button class="cal-today-btn" onclick="jumpToToday()">Today</button>
+          </div>
+          <button class="cal-nav-btn" onclick="changeMonth(1)" aria-label="Next month">›</button>
+        </div>
+
+        <div class="cal-weekdays">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
+          <span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+
+        <div class="cal-grid" id="calGrid"></div>
+
+        <div class="legend-row">
+          <span class="legend-item"><span class="dot done"></span>Completed</span>
+          <span class="legend-item"><span class="dot planned"></span>Planned</span>
+          <span class="legend-item"><span class="dot race"></span>Race Day</span>
+        </div>
+      </div>
+
+      <!-- Inline Day Editor Card -->
+      <div class="card" id="dayEditorCard">
+        <div class="card-header">
+          <h2 class="card-title" id="selectedDateLabel">Select a date</h2>
+          <span class="card-subtitle" id="selectedDateSummary"></span>
+        </div>
+
+        <div id="dayEntriesList" class="entries-list"></div>
+
+        <form id="runForm" class="run-form" onsubmit="saveRun(event)">
+          <input type="hidden" id="editingRunId" value="">
+
+          <div class="preset-row">
+            <button type="button" class="preset-btn" onclick="setRunPreset(3.1)">3.1</button>
+            <button type="button" class="preset-btn" onclick="setRunPreset(4)">4</button>
+            <button type="button" class="preset-btn" onclick="setRunPreset(5)">5</button>
+            <button type="button" class="preset-btn" onclick="setRunPreset(6.2)">6.2</button>
+            <button type="button" class="preset-btn" onclick="setRunPreset(10)">10</button>
+            <button type="button" class="preset-btn" onclick="setRunPreset(13.1)">13.1</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="runDistanceInput">Distance (mi)</label>
+              <input type="number" id="runDistanceInput" step="0.01" min="0.1" inputmode="decimal" placeholder="e.g. 4.0" oninput="updateLivePace()" required>
+            </div>
+            <div class="field-group">
+              <label for="runDurationInput">Duration (min)</label>
+              <input type="number" id="runDurationInput" step="0.1" min="0.1" inputmode="decimal" placeholder="e.g. 42.5" oninput="updateLivePace()" required>
+            </div>
+          </div>
+
+          <div class="form-meta-row">
+            <div class="status-toggle" role="group" aria-label="Run status">
+              <button type="button" id="statusCompletedBtn" class="toggle-btn active" onclick="setRunStatus('completed')">Completed</button>
+              <button type="button" id="statusPlannedBtn" class="toggle-btn" onclick="setRunStatus('planned')">Planned</button>
+            </div>
+            <span class="live-pace-pill" id="livePacePill">Pace: —</span>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary-btn" id="saveRunBtn">Save Run</button>
+            <button type="button" class="secondary-btn" id="cancelRunEditBtn" style="display:none;" onclick="resetRunForm()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 2: RACES VIEW -->
+    <section id="racesTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Race Stats</h2>
+          <button class="settings-pill" onclick="toggleRaceForm()">+ Add Race</button>
+        </div>
+
+        <div class="summary-strip">
+          <div class="summary-stat">
+            <span class="stat-value" id="raceCountStat">0</span>
+            <span class="stat-label">Completed</span>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-value" id="hmPrStat">—</span>
+            <span class="stat-label">HM PR (13.1)</span>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-value" id="hmAvgStat">—</span>
+            <span class="stat-label">HM Avg</span>
+          </div>
+        </div>
+
+        <!-- Distance Filter Badges -->
+        <div class="filter-chip-row" id="raceFilterRow">
+          <button type="button" class="filter-chip active" data-filter="all" onclick="setRaceFilter('all')">All</button>
+          <button type="button" class="filter-chip" data-filter="5k" onclick="setRaceFilter('5k')">5K</button>
+          <button type="button" class="filter-chip" data-filter="10k" onclick="setRaceFilter('10k')">10K</button>
+          <button type="button" class="filter-chip" data-filter="half" onclick="setRaceFilter('half')">Half</button>
+          <button type="button" class="filter-chip" data-filter="marathon" onclick="setRaceFilter('marathon')">Marathon</button>
+          <button type="button" class="filter-chip" data-filter="other" onclick="setRaceFilter('other')">Other</button>
+        </div>
+
+        <!-- Collapsible Add/Edit Race Form -->
+        <form id="raceForm" class="race-form" style="display:none;" onsubmit="saveRace(event)">
+          <input type="hidden" id="editingRaceId" value="">
+          <div class="form-grid">
+            <div class="field-group full">
+              <label for="raceNameInput">Race Name</label>
+              <input type="text" id="raceNameInput" placeholder="e.g. City of Trees Half Marathon" required>
+            </div>
+            <div class="field-group">
+              <label for="raceDateInput">Date</label>
+              <input type="date" id="raceDateInput" required>
+            </div>
+            <div class="field-group">
+              <label for="raceStartTimeInput">Start Time</label>
+              <input type="time" id="raceStartTimeInput">
+            </div>
+            <div class="field-group">
+              <label for="raceCategoryInput">Distance Type</label>
+              <select id="raceCategoryInput" onchange="handleRaceCategoryChange()">
+                <option value="5k">5K (3.1 mi)</option>
+                <option value="10k">10K (6.2 mi)</option>
+                <option value="half" selected>Half Marathon (13.1 mi)</option>
+                <option value="marathon">Marathon (26.2 mi)</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="raceDistanceInput">Distance (mi)</label>
+              <input type="number" id="raceDistanceInput" step="0.01" min="0.1" inputmode="decimal" value="13.1" required>
+            </div>
+            <div class="field-group full">
+              <label for="raceLocationInput">Location</label>
+              <input type="text" id="raceLocationInput" placeholder="e.g. Boise, ID">
+            </div>
+            <div class="field-group full">
+              <label for="raceUrlInput">Race URL</label>
+              <input type="url" id="raceUrlInput" placeholder="https://...">
+            </div>
+            <div class="field-group full">
+              <label for="raceResultInput">Finish Time Result (once finished — e.g. 2:45:12 or 165.2)</label>
+              <input type="text" id="raceResultInput" placeholder="Leave blank if upcoming">
+            </div>
+            <div class="field-group full">
+              <label for="raceNotesInput">Notes (optional)</label>
+              <input type="text" id="raceNotesInput" placeholder="Course, weather, bib #, etc.">
+            </div>
+          </div>
+
+          <div class="form-meta-row">
+            <div class="status-toggle">
+              <button type="button" id="raceStatusCompletedBtn" class="toggle-btn active" onclick="setRaceStatus('completed')">Completed</button>
+              <button type="button" id="raceStatusPlannedBtn" class="toggle-btn" onclick="setRaceStatus('planned')">Upcoming</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary-btn" id="saveRaceBtn">Save Race</button>
+            <button type="button" class="secondary-btn" onclick="toggleRaceForm(false)">Cancel</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upcoming Races</h2>
+        </div>
+        <div id="upcomingRacesList" class="entries-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Past Results</h2>
+        </div>
+        <div id="pastRacesList" class="entries-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="js/sync.js?v=1"></script>
+  <script src="js/calendar.js?v=1"></script>
+  <script src="js/races.js?v=1"></script>
+  <script src="js/app.js?v=1"></script>
+</body>
+</html>
