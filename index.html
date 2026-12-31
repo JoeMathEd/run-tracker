@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=8">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
@@ -67,7 +67,7 @@
               <label for="geminiApiKeyInput">Gemini API Key (Stored locally)</label>
               <input type="password" id="geminiApiKeyInput" placeholder="AIza... or AQ.Ab8...">
               <span class="field-hint">
-                Used for ✨ Find Races with live Google Search grounding. Stored only in this browser.
+                Used for ✨ Plan Runs and ✨ Find Races. Stored only in this browser.
               </span>
             </div>
             <div class="field-group full">
@@ -119,6 +119,49 @@
     <!-- TAB 1: CALENDAR VIEW -->
     <section id="calendarTab" class="tab-panel active">
       <div class="card card-accent-cal">
+        <div class="card-header cal-top-header">
+          <h2 class="card-title">Training Calendar</h2>
+          <button type="button" class="settings-pill ai-find-btn" id="toggleAiPlanBtn" onclick="toggleAiPlanRuns()">✨ Plan Runs</button>
+        </div>
+
+        <!-- Collapsible AI Plan Runs Panel -->
+        <div id="aiPlanRunsPanel" class="ai-finder-panel ai-plan-panel" style="display:none;">
+          <div class="ai-finder-header">
+            <span class="ai-finder-title">✨ Plan Upcoming Runs</span>
+            <span class="ai-finder-badge">Gemini AI</span>
+          </div>
+
+          <form id="aiPlanRunsForm" onsubmit="planRunsWithGemini(event)">
+            <div class="form-grid">
+              <div class="field-group full">
+                <label for="aiPlanPromptInput">What would you like to plan?</label>
+                <textarea id="aiPlanPromptInput" rows="2" placeholder="e.g. Schedule 4 mi Tue, 5 mi Thu, 10 mi Sat — or build a 4-week plan running 3x/week"></textarea>
+              </div>
+              <div class="field-group full">
+                <label for="aiPlanRaceSelect">Target Upcoming Race (optional)</label>
+                <select id="aiPlanRaceSelect" onchange="handleAiPlanRaceChange()">
+                  <option value="">None — use my prompt above</option>
+                </select>
+                <span class="field-hint" id="aiPlanRaceHint">
+                  Pick a race to build a schedule leading up to race day using your recent pace and mileage.
+                </span>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="primary-btn ai-search-submit-btn" id="aiPlanSubmitBtn">✨ Generate Plan</button>
+              <button type="button" class="secondary-btn" onclick="toggleAiPlanRuns(false)">Close</button>
+            </div>
+          </form>
+
+          <div id="aiPlanStatus" class="ai-results-status"></div>
+          <div id="aiPlanBulkActions" class="ai-plan-bulk-actions" style="display:none;">
+            <button type="button" class="primary-btn ai-add-all-btn" id="aiAddAllRunsBtn" onclick="addAllPlannedRuns()">+ Add All to Calendar</button>
+            <button type="button" class="secondary-btn" onclick="clearAiPlanResults()">Clear</button>
+          </div>
+          <div id="aiPlanResultsList" class="entries-list"></div>
+        </div>
+
         <div class="cal-nav-row">
           <button class="cal-nav-btn" onclick="changeMonth(-1)" aria-label="Previous month">‹</button>
           <div class="cal-title-wrap">
@@ -385,11 +428,11 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=7"></script>
-  <script src="js/health.js?v=7"></script>
-  <script src="js/ai.js?v=7"></script>
-  <script src="js/calendar.js?v=7"></script>
-  <script src="js/races.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/sync.js?v=8"></script>
+  <script src="js/health.js?v=8"></script>
+  <script src="js/ai.js?v=8"></script>
+  <script src="js/calendar.js?v=8"></script>
+  <script src="js/races.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

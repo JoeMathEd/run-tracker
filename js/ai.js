@@ -305,3 +305,420 @@ function addAiCandidateRace(idx) {
   renderAiCandidateRaces();
   showToast(`Added ${candidate.name}`);
 }
+/* =========================================================
+ * AI Plan Runs (Calendar Tab)
+ * ========================================================= */
+let aiPlannedRuns = [];
+let aiPlanInProgress = false;
+
+function toggleAiPlanRuns(forceShow) {
+  const panel = document.getElementById("aiPlanRunsPanel");
+  if (!panel) return;
+  const isVisible = panel.style.display !== "none";
+  const show = typeof forceShow === "boolean" ? forceShow : !isVisible;
+  panel.style.display = show ? "block" : "none";
+
+  if (show) {
+    populateAiPlanRaceOptions();
+  }
+}
+
+function populateAiPlanRaceOptions() {
+  const select = document.getElementById("aiPlanRaceSelect");
+  const hint = document.getElementById("aiPlanRaceHint");
+  if (!select) return;
+
+  const prevVal = select.value;
+  const todayStr = toDateKey(new Date());
+  const upcomingRaces = (appState.races || [])
+    .filter(r => r.status === "planned" && r.date && r.date >= todayStr)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const options = ['<option value="">None — use my prompt above</option>'];
+  for (const r of upcomingRaces) {
+    const label = `${r.name} (${r.date} · ${formatMiles(r.distance)} mi)`;
+    options.push(`<option value="${escapeHtml(r.id)}">${escapeHtml(label)}</option>`);
+  }
+  select.innerHTML = options.join("");
+
+  if (prevVal && upcomingRaces.some(r => r.id === prevVal)) {
+    select.value = prevVal;
+  }
+
+  if (hint) {
+    hint.textContent = upcomingRaces.length > 0
+      ? "Pick an upcoming race to build a schedule leading up to race day, or leave blank to use your prompt."
+      : "No upcoming races saved yet — add one in the Races tab to select it here, or just type your plan above.";
+  }
+}
+
+function handleAiPlanRaceChange() {
+  const select = document.getElementById("aiPlanRaceSelect");
+  const promptEl = document.getElementById("aiPlanPromptInput");
+  if (!select || !promptEl) return;
+
+  if (select.value) {
+    promptEl.placeholder = "Optional preferences (e.g. 3 runs/week, long runs on Saturdays, taper last week)";
+  } else {
+    promptEl.placeholder = "e.g. Schedule 4 mi Tue, 5 mi Thu, 10 mi Sat — or build a 4-week plan running 3x/week";
+  }
+}
+
+function buildRecentTrainingSummary() {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const ninetyDaysAgo = new Date(now);
+  ninetyDaysAgo.setDate(now.getDate() - 90);
+
+  const recent = [];
+  for (const [dateKey, list] of Object.entries(appState.runs || {})) {
+    if (!Array.isArray(list) || list.length === 0) continue;
+    const d = fromDateKey(dateKey);
+    for (const run of list) {
+      if (run.status === "planned") continue;
+      if (d <= now && d >= ninetyDaysAgo && run.distance > 0 && run.durationMin > 0) {
+        recent.push({ date: dateKey, distance: Number(run.distance), durationMin: Number(run.durationMin) });
+      }
+    }
+  }
+
+  recent.sort((a, b) => b.date.localeCompare(a.date));
+
+  if (recent.length === 0) {
+    return "No recent completed runs logged in the last 90 days (assume a comfortable ~10:30/mi easy pace if estimating durations).";
+  }
+
+  const totalMi = recent.reduce((s, r) => s + r.distance, 0);
+  const totalMin = recent.reduce((s, r) => s + r.durationMin, 0);
+  const avgPace = formatPace(totalMin / totalMi);
+  const avgWeeklyMi = (totalMi / (90 / 7)).toFixed(1);
+  const sample = recent.slice(0, 12).map(r => `${r.date}: ${formatMiles(r.distance)}mi in ${formatNumber(r.durationMin)}m`).join("; ");
+
+  return `Last 90 days: ${recent.length} runs, ~${avgWeeklyMi} mi/week avg, avg pace ${avgPace}. Most recent runs: ${sample}.`;
+}
+
+function buildUpcomingCalendarAnchor(days = 14) {
+  const lines = [];
+  const base = new Date();
+  base.setHours(0, 0, 0, 0);
+  for (let i = 0; i <= days; i++) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + i);
+    const wd = d.toLocaleDateString(undefined, { weekday: "short" });
+    lines.push(`${wd} ${toDateKey(d)}`);
+  }
+  return lines.join(", ");
+}
+
+async function callGeminiPlanRuns(apiKey, prompt) {
+  const responseSchema = {
+    type: "OBJECT",
+    properties: {
+      summary: { type: "STRING", description: "1 concise sentence summarizing the generated plan" },
+      runs: {
+        type: "ARRAY",
+        items: {
+          type: "OBJECT",
+          properties: {
+            date: { type: "STRING", description: "YYYY-MM-DD format" },
+            distance: { type: "NUMBER", description: "Distance in miles (e.g. 4.0)" },
+            durationMin: { type: "NUMBER", description: "Estimated duration in decimal minutes" },
+            note: { type: "STRING", description: "Short workout label (e.g. Easy run, Tempo, Long run)" }
+          },
+          required: ["date", "distance", "durationMin"]
+        }
+      }
+    },
+    required: ["summary", "runs"]
+  };
+
+  const payload = {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.3,
+      responseMimeType: "application/json",
+      responseSchema
+    }
+  };
+
+  let lastError = null;
+  for (const model of GEMINI_RACE_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      return { data, model };
+    }
+
+    const errText = await res.text().catch(() => "");
+    lastError = new Error(`Gemini (${model}) error ${res.status}: ${errText.slice(0, 140)}`);
+
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      throw lastError;
+    }
+  }
+
+  throw lastError || new Error("Gemini request failed");
+}
+
+async function planRunsWithGemini(event) {
+  event.preventDefault();
+  if (aiPlanInProgress) return;
+
+  const apiKey = (syncSettings.geminiApiKey || "").trim();
+  if (!apiKey) {
+    const drawer = document.getElementById("settingsDrawer");
+    if (drawer && !drawer.classList.contains("open")) {
+      toggleSettingsDrawer();
+    }
+    showToast("Add your Gemini API Key in Settings first");
+    return;
+  }
+
+  const userPrompt = document.getElementById("aiPlanPromptInput").value.trim();
+  const raceId = document.getElementById("aiPlanRaceSelect").value;
+  const selectedRace = raceId ? (appState.races || []).find(r => r.id === raceId) : null;
+
+  if (!userPrompt && !selectedRace) {
+    showToast("Enter a planning prompt or pick an upcoming race");
+    return;
+  }
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayStr = toDateKey(today);
+  const todayWeekday = today.toLocaleDateString(undefined, { weekday: "long" });
+
+  const recentSummary = buildRecentTrainingSummary();
+  const calendarAnchor = buildUpcomingCalendarAnchor(14);
+
+  const upcomingRaceDates = (appState.races || [])
+    .filter(r => r.status === "planned" && r.date >= todayStr)
+    .map(r => `${r.date}: ${r.name} (${formatMiles(r.distance)} mi)`)
+    .join("; ");
+
+  const promptParts = [
+    `You are a practical running coach creating a schedule of planned runs for a personal Run Tracker calendar.`,
+    `Today is ${todayWeekday}, ${todayStr}.`,
+    `Upcoming calendar reference: ${calendarAnchor}.`,
+    `Runner's recent training history: ${recentSummary}`,
+    upcomingRaceDates ? `Upcoming races already on calendar: ${upcomingRaceDates}.` : ""
+  ];
+
+  if (selectedRace) {
+    const daysOut = Math.ceil((fromDateKey(selectedRace.date) - today) / 86400000);
+    promptParts.push(
+      `TARGET RACE: ${selectedRace.name} on ${selectedRace.date} (${daysOut} days from today, ${formatMiles(selectedRace.distance)} miles${selectedRace.location ? ", " + selectedRace.location : ""}).`,
+      `Build a sensible, progressive training schedule of planned runs leading up to ${selectedRace.date} (do NOT schedule a training run on the race date itself; include a light taper in the final week if the race is at least 3 weeks away).`,
+      `If the race is more than 8 weeks away, generate the next 6 weeks of training runs starting from today so the schedule stays practical.`
+    );
+  }
+
+  if (userPrompt) {
+    promptParts.push(`USER REQUEST: ${userPrompt}`);
+  }
+
+  promptParts.push(
+    `Rules:`,
+    `- Schedule at most 1 run per calendar date (YYYY-MM-DD), on or after ${todayStr}.`,
+    `- Keep distances in miles (rounded to 0.1) and durationMin in decimal minutes estimated realistically from the runner's recent pace (or any pace/duration the user specifies).`,
+    `- Keep each workout note very short (2 to 5 words, e.g. "Easy run", "Tempo", "Long run").`,
+    `- Sort runs chronologically by date.`
+  );
+
+  const prompt = promptParts.filter(Boolean).join("\n");
+
+  const submitBtn = document.getElementById("aiPlanSubmitBtn");
+  const statusEl = document.getElementById("aiPlanStatus");
+  const listEl = document.getElementById("aiPlanResultsList");
+  const bulkEl = document.getElementById("aiPlanBulkActions");
+
+  aiPlanInProgress = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = "✨ Planning...";
+  }
+  statusEl.textContent = selectedRace
+    ? `Building plan for ${selectedRace.name}...`
+    : "Generating run schedule...";
+  listEl.innerHTML = "";
+  if (bulkEl) bulkEl.style.display = "none";
+
+  try {
+    const { data, model } = await callGeminiPlanRuns(apiKey, prompt);
+    const parsed = extractJsonFromGeminiResponse(data);
+    const rawRuns = Array.isArray(parsed.runs) ? parsed.runs : [];
+
+    // Deduplicate by date (0 or 1 run/day) and validate
+    const byDate = {};
+    for (const r of rawRuns) {
+      if (!r || !r.date || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || r.date < todayStr) continue;
+      const dist = Number(r.distance);
+      const dur = Number(r.durationMin);
+      if (!(dist > 0) || !(dur > 0)) continue;
+      byDate[r.date] = {
+        date: r.date,
+        distance: Math.round(dist * 100) / 100,
+        durationMin: Math.round(dur * 10) / 10,
+        note: String(r.note || "").trim()
+      };
+    }
+
+    aiPlannedRuns = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+
+    const summaryText = parsed.summary ? String(parsed.summary).trim() : "";
+    statusEl.textContent = aiPlannedRuns.length
+      ? `${summaryText ? summaryText + " · " : ""}${aiPlannedRuns.length} run${aiPlannedRuns.length === 1 ? "" : "s"} (${model})`
+      : "No upcoming runs were generated. Try being a bit more specific (e.g., days of the week and distances).";
+
+    renderAiPlannedRuns();
+  } catch (err) {
+    console.warn("Gemini plan runs failed:", err);
+    statusEl.textContent = err.message || "Could not generate plan. Check your Gemini API key and try again.";
+    showToast("Run planning failed");
+  } finally {
+    aiPlanInProgress = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "✨ Generate Plan";
+    }
+  }
+}
+
+function getPlannedRunState(candidate) {
+  const existing = (appState.runs[candidate.date] || [])[0];
+  if (!existing) return "new";
+  if (existing.status !== "planned") return "completed_exists";
+  if (existing.distance === candidate.distance && existing.durationMin === candidate.durationMin) {
+    return "added";
+  }
+  return "replaces_planned";
+}
+
+function renderAiPlannedRuns() {
+  const listEl = document.getElementById("aiPlanResultsList");
+  const bulkEl = document.getElementById("aiPlanBulkActions");
+  const addAllBtn = document.getElementById("aiAddAllRunsBtn");
+  if (!listEl) return;
+
+  if (aiPlannedRuns.length === 0) {
+    listEl.innerHTML = "";
+    if (bulkEl) bulkEl.style.display = "none";
+    return;
+  }
+
+  const addableCount = aiPlannedRuns.filter(r => {
+    const st = getPlannedRunState(r);
+    return st === "new" || st === "replaces_planned";
+  }).length;
+
+  if (bulkEl) bulkEl.style.display = "flex";
+  if (addAllBtn) {
+    addAllBtn.disabled = addableCount === 0;
+    addAllBtn.textContent = addableCount > 0
+      ? `+ Add All (${addableCount}) to Calendar`
+      : "✓ All Added";
+  }
+
+  listEl.innerHTML = aiPlannedRuns.map((r, idx) => {
+    const st = getPlannedRunState(r);
+    const dObj = fromDateKey(r.date);
+    const dateLabel = dObj.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    const paceStr = formatPace(r.durationMin / r.distance);
+
+    let tagHtml = "";
+    let btnLabel = "+ Add";
+    let btnClass = "icon-btn ai-add-btn";
+    let disabledAttr = "";
+
+    if (st === "added") {
+      btnLabel = "✓ Added";
+      btnClass += " added";
+      disabledAttr = "disabled";
+    } else if (st === "completed_exists") {
+      tagHtml = `<span class="ai-plan-tag tag-done">Completed run exists</span>`;
+      btnLabel = "Skipped";
+      btnClass += " added";
+      disabledAttr = "disabled";
+    } else if (st === "replaces_planned") {
+      tagHtml = `<span class="ai-plan-tag tag-replace">Replaces planned</span>`;
+      btnLabel = "Replace";
+    }
+
+    const subText = [
+      `${formatNumber(r.durationMin)} min`,
+      paceStr,
+      r.note ? escapeHtml(r.note) : ""
+    ].filter(Boolean).join(" · ");
+
+    return `
+      <div class="entry-item ai-plan-item ${st === "completed_exists" ? "conflict-done" : ""}">
+        <div>
+          <div class="entry-main">${dateLabel} · ${formatMiles(r.distance)} mi${tagHtml}</div>
+          <div class="entry-sub">${subText}</div>
+        </div>
+        <div class="entry-actions">
+          <button type="button" class="${btnClass}" ${disabledAttr} onclick="addSinglePlannedRun(${idx})">
+            ${btnLabel}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function addSinglePlannedRun(idx) {
+  const candidate = aiPlannedRuns[idx];
+  if (!candidate) return;
+  const st = getPlannedRunState(candidate);
+  if (st === "completed_exists" || st === "added") return;
+
+  appState.runs[candidate.date] = [{
+    id: `plan_${Date.now()}_${idx}`,
+    date: candidate.date,
+    distance: candidate.distance,
+    durationMin: candidate.durationMin,
+    status: "planned"
+  }];
+
+  persistAndRender();
+  renderAiPlannedRuns();
+  showToast(`Planned ${formatMiles(candidate.distance)} mi on ${candidate.date}`);
+}
+
+function addAllPlannedRuns() {
+  let added = 0;
+  const nowTs = Date.now();
+
+  aiPlannedRuns.forEach((candidate, idx) => {
+    const st = getPlannedRunState(candidate);
+    if (st === "new" || st === "replaces_planned") {
+      appState.runs[candidate.date] = [{
+        id: `plan_${nowTs}_${idx}`,
+        date: candidate.date,
+        distance: candidate.distance,
+        durationMin: candidate.durationMin,
+        status: "planned"
+      }];
+      added += 1;
+    }
+  });
+
+  if (added > 0) {
+    persistAndRender();
+    renderAiPlannedRuns();
+    showToast(`Added ${added} planned run${added === 1 ? "" : "s"} to calendar`);
+  }
+}
+
+function clearAiPlanResults() {
+  aiPlannedRuns = [];
+  const statusEl = document.getElementById("aiPlanStatus");
+  if (statusEl) statusEl.textContent = "";
+  renderAiPlannedRuns();
+}

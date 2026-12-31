@@ -84,6 +84,9 @@ function renderAll() {
   renderDayEditor();
   renderRunsFeed();
   renderRaces();
+  if (typeof populateAiPlanRaceOptions === "function") {
+    populateAiPlanRaceOptions();
+  }
 }
 
 function exportDataJson() {
