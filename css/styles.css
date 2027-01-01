@@ -1563,3 +1563,26 @@ body.mode-races {
   color: #064e3b;
   background: rgba(6, 95, 70, 0.2);
 }
+
+/* Monthly Summary Discrete Day Squares (Packed, Sorted by Distance) */
+.monthly-squares-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2.5px;
+  min-height: 10px;
+}
+
+.monthly-day-sq {
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.monthly-day-sq.tier-1 { background: #dcfce7; border-color: #86efac; }
+.monthly-day-sq.tier-2 { background: #6ee7b7; border-color: #34d399; }
+.monthly-day-sq.tier-3 { background: #10b981; border-color: #059669; }
+.monthly-day-sq.tier-4 { background: #047857; border-color: #065f46; }
+.monthly-day-sq.tier-5 { background: #064e3b; border-color: #022c22; }

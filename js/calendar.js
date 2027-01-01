@@ -207,6 +207,9 @@ function renderRunsFeed() {
   upcoming.sort((a, b) => a.date.localeCompare(b.date));
   recent.sort((a, b) => b.date.localeCompare(a.date));
 
+  const visibleUpcoming = upcoming.slice(0, 10);
+  const visibleRecent = recent.slice(0, 10);
+
   const formatShortDate = (d) =>
     d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
@@ -232,19 +235,23 @@ function renderRunsFeed() {
   };
 
   const upcomingEl = document.getElementById("upcomingRunsList");
-  upcomingEl.innerHTML = upcoming.length
-    ? upcoming.map(r => renderRow(r, true)).join("")
+  upcomingEl.innerHTML = visibleUpcoming.length
+    ? visibleUpcoming.map(r => renderRow(r, true)).join("")
     : `<div class="empty-state">No upcoming runs scheduled in the next 7 days.</div>`;
 
   const recentEl = document.getElementById("recentRunsList");
   const recentSub = document.getElementById("recentRunsSubtitle");
   if (recentSub) {
-    recentSub.textContent = recent.length
-      ? `${recent.length} run${recent.length === 1 ? "" : "s"} · Last 90 days`
-      : "Last 90 days";
+    if (recent.length > 10) {
+      recentSub.textContent = `Latest 10 of ${recent.length} · Last 90 days`;
+    } else if (recent.length > 0) {
+      recentSub.textContent = `${recent.length} run${recent.length === 1 ? "" : "s"} · Last 90 days`;
+    } else {
+      recentSub.textContent = "Last 90 days";
+    }
   }
-  recentEl.innerHTML = recent.length
-    ? recent.map(r => renderRow(r, false)).join("")
+  recentEl.innerHTML = visibleRecent.length
+    ? visibleRecent.map(r => renderRow(r, false)).join("")
     : `<div class="empty-state">No completed runs in the last 90 days.</div>`;
 }
 
@@ -383,13 +390,13 @@ function renderMonthlySummary() {
       if (!byMonth[monthKey]) {
         byMonth[monthKey] = {
           monthKey,
-          daysSet: new Set(),
+          dayMiles: {},
           miles: 0,
           durationMin: 0,
           timedMiles: 0
         };
       }
-      byMonth[monthKey].daysSet.add(dateKey);
+      byMonth[monthKey].dayMiles[dateKey] = (byMonth[monthKey].dayMiles[dateKey] || 0) + dist;
       byMonth[monthKey].miles += dist;
       if (dur > 0) {
         byMonth[monthKey].durationMin += dur;
@@ -399,12 +406,16 @@ function renderMonthlySummary() {
   }
 
   const months = Object.values(byMonth)
-    .map(m => ({
-      monthKey: m.monthKey,
-      days: m.daysSet.size,
-      miles: m.miles,
-      paceMinPerMi: m.timedMiles > 0 ? m.durationMin / m.timedMiles : 0
-    }))
+    .map(m => {
+      const dayDistances = Object.values(m.dayMiles).sort((a, b) => b - a);
+      return {
+        monthKey: m.monthKey,
+        days: dayDistances.length,
+        dayDistances,
+        miles: m.miles,
+        paceMinPerMi: m.timedMiles > 0 ? m.durationMin / m.timedMiles : 0
+      };
+    })
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
 
   if (subtitleEl) {
@@ -428,7 +439,7 @@ function renderMonthlySummary() {
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 
   const isMiles = monthlySummaryMetric === "miles";
-  const maxVal = Math.max(...visible.map(m => (isMiles ? m.miles : m.days)), 1);
+  const maxMiles = Math.max(...visible.map(m => m.miles), 1);
 
   listEl.innerHTML = visible.map(m => {
     const [yStr, mStr] = m.monthKey.split("-");
@@ -439,14 +450,28 @@ function renderMonthlySummary() {
       year: "numeric"
     });
     const isCurrent = m.monthKey === currentMonthKey;
-    const val = isMiles ? m.miles : m.days;
-    const pct = Math.max(4, Math.round((val / maxVal) * 100));
 
     const daysText = `${m.days} ${m.days === 1 ? "day" : "days"}`;
     const milesText = `${formatMiles(m.miles)} mi`;
     const primaryText = isMiles ? milesText : daysText;
     const secondaryText = isMiles ? daysText : milesText;
     const paceText = m.paceMinPerMi > 0 ? formatPace(m.paceMinPerMi) : "—";
+
+    let vizHtml = "";
+    if (isMiles) {
+      const pct = Math.max(4, Math.round((m.miles / maxMiles) * 100));
+      vizHtml = `
+        <div class="monthly-bar-track">
+          <div class="monthly-bar-fill is-miles ${isCurrent ? "is-current" : ""}" style="width: ${pct}%;"></div>
+        </div>
+      `;
+    } else {
+      const squares = m.dayDistances.map(dist => {
+        const tier = getRunDistanceTier(dist);
+        return `<span class="monthly-day-sq ${tier.className}" title="${formatMiles(dist)} mi (${tier.label})"></span>`;
+      }).join("");
+      vizHtml = `<div class="monthly-squares-row" aria-label="${daysText} sorted by distance">${squares}</div>`;
+    }
 
     return `
       <button type="button" class="monthly-row ${isCurrent ? "is-current" : ""}" onclick="jumpToMonth(${y}, ${mIdx})" title="Jump calendar to ${label}">
@@ -461,9 +486,7 @@ function renderMonthlySummary() {
             <span class="monthly-pace-pill">${paceText}</span>
           </div>
         </div>
-        <div class="monthly-bar-track">
-          <div class="monthly-bar-fill ${isMiles ? "is-miles" : "is-days"} ${isCurrent ? "is-current" : ""}" style="width: ${pct}%;"></div>
-        </div>
+        ${vizHtml}
       </button>
     `;
   }).join("");
