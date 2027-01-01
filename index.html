@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=11">
+  <link rel="stylesheet" href="css/styles.css?v=12">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
@@ -424,16 +424,45 @@
         <div id="pastRacesList" class="entries-list"></div>
       </div>
     </section>
+
+    <!-- Collapsed About Card -->
+    <details class="card about-card" id="aboutCard">
+      <summary class="about-summary">
+        <span class="about-summary-title">ℹ️ About Run Tracker</span>
+        <span class="about-chevron" aria-hidden="true">▾</span>
+      </summary>
+      <div class="about-body">
+        <p class="about-desc">
+          A lightweight, mobile-first web app for logging daily runs, tracking race results, and planning upcoming training. Built with vanilla HTML, CSS, and JavaScript using local-first storage.
+        </p>
+
+        <h3 class="about-subheading">Quick How-To</h3>
+        <ul class="about-list">
+          <li><strong>Log or Plan Runs:</strong> Tap any day on the <strong>Calendar</strong> tab, pick a distance preset (or type miles &amp; duration), and save as <em>Completed</em> or <em>Planned</em>.</li>
+          <li><strong>Track Races:</strong> Switch to the <strong>Races</strong> tab to filter by distance badge, log finish times, and view your Half Marathon PR and average.</li>
+          <li><strong>Google Health &amp; Calendar:</strong> Add your Google OAuth Client ID in <strong>⚙ Settings</strong> to pull runs via <strong>↻ Health</strong> and push runs or races to Google Calendar via <strong>📅</strong>.</li>
+          <li><strong>Gemini AI Tools:</strong> Add a Gemini API key in <strong>⚙ Settings</strong> to unlock <strong>✨ Plan Runs</strong> on the Calendar tab and <strong>✨ Find Races</strong> on the Races tab.</li>
+          <li><strong>Cloud Sync &amp; Backups:</strong> Connect Firebase Realtime DB in <strong>⚙ Settings</strong> for cross-device sync, or use <strong>⬇ Export / ⬆ Import JSON</strong> anytime.</li>
+        </ul>
+
+        <div class="about-footer">
+          <a class="about-repo-link" href="https://github.com/JoeMathEd/run-tracker" target="_blank" rel="noopener">
+            View Source &amp; Docs on GitHub ↗
+          </a>
+          <span class="about-privacy-note">API keys &amp; sync settings stay in browser localStorage.</span>
+        </div>
+      </div>
+    </details>
   </div>
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=11"></script>
-  <script src="js/health.js?v=11"></script>
-  <script src="js/gcal.js?v=11"></script>
-  <script src="js/ai.js?v=11"></script>
-  <script src="js/calendar.js?v=11"></script>
-  <script src="js/races.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
+  <script src="js/sync.js?v=12"></script>
+  <script src="js/health.js?v=12"></script>
+  <script src="js/gcal.js?v=12"></script>
+  <script src="js/ai.js?v=12"></script>
+  <script src="js/calendar.js?v=12"></script>
+  <script src="js/races.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
 </body>
 </html>
