@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=12">
+  <link rel="stylesheet" href="css/styles.css?v=13">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
@@ -252,6 +252,26 @@
           <div id="recentRunsList" class="run-rows-list"></div>
         </div>
       </div>
+
+      <!-- Monthly Summary Card (Most Recent First) -->
+      <div class="card card-accent-cal" id="monthlySummaryCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Monthly Summary</h2>
+            <span class="card-subtitle" id="monthlySummarySubtitle">Completed runs by month</span>
+          </div>
+          <div class="status-toggle monthly-toggle" role="group" aria-label="Monthly bar metric">
+            <button type="button" id="monthlyMetricDaysBtn" class="toggle-btn active" onclick="setMonthlySummaryMetric('days')">Days</button>
+            <button type="button" id="monthlyMetricMilesBtn" class="toggle-btn" onclick="setMonthlySummaryMetric('miles')">Miles</button>
+          </div>
+        </div>
+
+        <div id="monthlySummaryList" class="monthly-list"></div>
+
+        <div id="monthlySummaryFooter" class="monthly-footer" style="display:none;">
+          <button type="button" class="text-action-btn monthly-expand-btn" id="monthlyExpandBtn" onclick="toggleMonthlySummaryExpand()">Show all months</button>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 2: RACES VIEW -->
@@ -457,12 +477,12 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=12"></script>
-  <script src="js/health.js?v=12"></script>
-  <script src="js/gcal.js?v=12"></script>
-  <script src="js/ai.js?v=12"></script>
-  <script src="js/calendar.js?v=12"></script>
-  <script src="js/races.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/sync.js?v=13"></script>
+  <script src="js/health.js?v=13"></script>
+  <script src="js/gcal.js?v=13"></script>
+  <script src="js/ai.js?v=13"></script>
+  <script src="js/calendar.js?v=13"></script>
+  <script src="js/races.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

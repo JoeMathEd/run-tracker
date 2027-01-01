@@ -319,3 +319,150 @@ function deleteRun(dateKey, runId) {
   persistAndRender();
   showToast("Run deleted");
 }
+/* =========================================================
+ * Monthly Summary (Most Recent First, Days / Miles Toggle)
+ * ========================================================= */
+let monthlySummaryMetric = "days"; // "days" | "miles"
+let monthlySummaryExpanded = false;
+
+function setMonthlySummaryMetric(metric) {
+  monthlySummaryMetric = metric === "miles" ? "miles" : "days";
+  const daysBtn = document.getElementById("monthlyMetricDaysBtn");
+  const milesBtn = document.getElementById("monthlyMetricMilesBtn");
+  if (daysBtn) daysBtn.classList.toggle("active", monthlySummaryMetric === "days");
+  if (milesBtn) milesBtn.classList.toggle("active", monthlySummaryMetric === "miles");
+  renderMonthlySummary();
+}
+
+function toggleMonthlySummaryExpand() {
+  monthlySummaryExpanded = !monthlySummaryExpanded;
+  renderMonthlySummary();
+}
+
+function jumpToMonth(year, monthIndex) {
+  calYear = year;
+  calMonth = monthIndex;
+  renderCalendar();
+  const calTab = document.getElementById("calendarTab");
+  if (calTab) {
+    calTab.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+function renderMonthlySummary() {
+  const listEl = document.getElementById("monthlySummaryList");
+  const subtitleEl = document.getElementById("monthlySummarySubtitle");
+  const footerEl = document.getElementById("monthlySummaryFooter");
+  const expandBtn = document.getElementById("monthlyExpandBtn");
+  if (!listEl) return;
+
+  const byMonth = {};
+  for (const [dateKey, list] of Object.entries(appState.runs || {})) {
+    if (!Array.isArray(list) || list.length === 0 || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    const monthKey = dateKey.slice(0, 7);
+
+    for (const run of list) {
+      if (run.status === "planned") continue;
+      const dist = Number(run.distance || 0);
+      const dur = Number(run.durationMin || 0);
+      if (!(dist > 0)) continue;
+
+      if (!byMonth[monthKey]) {
+        byMonth[monthKey] = {
+          monthKey,
+          daysSet: new Set(),
+          miles: 0,
+          durationMin: 0,
+          timedMiles: 0
+        };
+      }
+      byMonth[monthKey].daysSet.add(dateKey);
+      byMonth[monthKey].miles += dist;
+      if (dur > 0) {
+        byMonth[monthKey].durationMin += dur;
+        byMonth[monthKey].timedMiles += dist;
+      }
+    }
+  }
+
+  const months = Object.values(byMonth)
+    .map(m => ({
+      monthKey: m.monthKey,
+      days: m.daysSet.size,
+      miles: m.miles,
+      paceMinPerMi: m.timedMiles > 0 ? m.durationMin / m.timedMiles : 0
+    }))
+    .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+
+  if (subtitleEl) {
+    if (months.length === 0) {
+      subtitleEl.textContent = "Completed runs by month";
+    } else if (!monthlySummaryExpanded && months.length > 12) {
+      subtitleEl.textContent = `Last 12 of ${months.length} active months`;
+    } else {
+      subtitleEl.textContent = `${months.length} active month${months.length === 1 ? "" : "s"}`;
+    }
+  }
+
+  if (months.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">No completed runs logged yet.</div>`;
+    if (footerEl) footerEl.style.display = "none";
+    return;
+  }
+
+  const visible = monthlySummaryExpanded ? months : months.slice(0, 12);
+  const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  const isMiles = monthlySummaryMetric === "miles";
+  const maxVal = Math.max(...visible.map(m => (isMiles ? m.miles : m.days)), 1);
+
+  listEl.innerHTML = visible.map(m => {
+    const [yStr, mStr] = m.monthKey.split("-");
+    const y = Number(yStr);
+    const mIdx = Number(mStr) - 1;
+    const label = new Date(y, mIdx, 1).toLocaleDateString(undefined, {
+      month: "short",
+      year: "numeric"
+    });
+    const isCurrent = m.monthKey === currentMonthKey;
+    const val = isMiles ? m.miles : m.days;
+    const pct = Math.max(4, Math.round((val / maxVal) * 100));
+
+    const daysText = `${m.days} ${m.days === 1 ? "day" : "days"}`;
+    const milesText = `${formatMiles(m.miles)} mi`;
+    const primaryText = isMiles ? milesText : daysText;
+    const secondaryText = isMiles ? daysText : milesText;
+    const paceText = m.paceMinPerMi > 0 ? formatPace(m.paceMinPerMi) : "—";
+
+    return `
+      <button type="button" class="monthly-row ${isCurrent ? "is-current" : ""}" onclick="jumpToMonth(${y}, ${mIdx})" title="Jump calendar to ${label}">
+        <div class="monthly-row-top">
+          <div class="monthly-label-wrap">
+            <span class="monthly-month-label">${label}</span>
+            ${isCurrent ? `<span class="monthly-sofar-tag">so far</span>` : ""}
+          </div>
+          <div class="monthly-metrics">
+            <span class="monthly-primary">${primaryText}</span>
+            <span class="monthly-secondary">${secondaryText}</span>
+            <span class="monthly-pace-pill">${paceText}</span>
+          </div>
+        </div>
+        <div class="monthly-bar-track">
+          <div class="monthly-bar-fill ${isMiles ? "is-miles" : "is-days"} ${isCurrent ? "is-current" : ""}" style="width: ${pct}%;"></div>
+        </div>
+      </button>
+    `;
+  }).join("");
+
+  if (footerEl && expandBtn) {
+    if (months.length > 12) {
+      footerEl.style.display = "block";
+      expandBtn.textContent = monthlySummaryExpanded
+        ? "Show recent 12 months"
+        : `Show all (${months.length} months)`;
+    } else {
+      footerEl.style.display = "none";
+    }
+  }
+}

@@ -83,6 +83,9 @@ function renderAll() {
   renderCalendar();
   renderDayEditor();
   renderRunsFeed();
+  if (typeof renderMonthlySummary === "function") {
+    renderMonthlySummary();
+  }
   renderRaces();
   if (typeof populateAiPlanRaceOptions === "function") {
     populateAiPlanRaceOptions();
