@@ -3,6 +3,15 @@ let calMonth = new Date().getMonth();
 let selectedDateKey = "";
 let currentRunStatus = "completed";
 
+function getRunDistanceTier(miles) {
+  const d = Number(miles || 0);
+  if (d >= 23)  return { level: 5, className: "tier-5", label: "M+" };
+  if (d >= 11)  return { level: 4, className: "tier-4", label: "HM+" };
+  if (d >= 5.5) return { level: 3, className: "tier-3", label: "10K+" };
+  if (d >= 3)   return { level: 2, className: "tier-2", label: "5K+" };
+  return { level: 1, className: "tier-1", label: "<5K" };
+}
+
 function changeMonth(delta) {
   calMonth += delta;
   if (calMonth < 0) {
@@ -85,7 +94,8 @@ function renderCalendar() {
     if (race) {
       classes.push("has-race");
     } else if (miles > 0) {
-      classes.push(isPlanned ? "has-planned-run" : "has-completed-run");
+      const tier = getRunDistanceTier(miles);
+      classes.push(isPlanned ? "has-planned-run" : "has-completed-run", tier.className);
     }
 
     let badge = "";
@@ -144,10 +154,11 @@ function renderDayEditor() {
 
   for (const run of dayRuns) {
     const paceStr = formatPace(run.durationMin / run.distance);
+    const tier = getRunDistanceTier(run.distance);
     items.push(`
-      <div class="entry-item ${run.status === "planned" ? "planned-item" : "completed-item"}">
+      <div class="entry-item ${run.status === "planned" ? "planned-item" : "completed-item"} ${tier.className}">
         <div>
-          <div class="entry-main">${formatMiles(run.distance)} mi · ${formatNumber(run.durationMin)} min</div>
+          <div class="entry-main">${formatMiles(run.distance)} mi <span class="dist-tier-tag ${tier.className}">${tier.label}</span> · ${formatNumber(run.durationMin)} min</div>
           <div class="entry-sub">${run.status === "planned" ? "Planned" : "Completed"} · ${paceStr}</div>
         </div>
         <div class="entry-actions">
@@ -201,12 +212,14 @@ function renderRunsFeed() {
 
   const renderRow = (r, isPlanned) => {
     const pace = formatPace(r.durationMin / r.distance);
+    const tier = getRunDistanceTier(r.distance);
     return `
-      <div class="run-row-item ${isPlanned ? "is-planned" : "is-completed"}">
+      <div class="run-row-item ${isPlanned ? "is-planned" : "is-completed"} ${tier.className}">
         <button type="button" class="run-row-main" onclick="jumpToRunDate('${r.date}')">
           <div class="run-row-left">
             <span class="run-row-date">${formatShortDate(r.dateObj)}</span>
             <span class="run-row-dist">${formatMiles(r.distance)} mi</span>
+            <span class="dist-tier-tag ${tier.className}">${tier.label}</span>
           </div>
           <div class="run-row-right">
             <span class="run-row-dur">${formatNumber(r.durationMin)}m</span>

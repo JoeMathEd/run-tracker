@@ -1402,3 +1402,164 @@ body.mode-races {
   font-weight: 700;
   font-size: 0.78rem;
 }
+
+/* Distance-Depth Emerald Heatmap & 3px Bottom Bar */
+.cal-cell {
+  position: relative;
+  overflow: hidden;
+  padding: 5px 2px 7px;
+}
+
+.cal-cell.has-completed-run::after,
+.cal-cell.has-planned-run::after,
+.cal-cell.has-race::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+}
+
+/* Completed run emerald heatmap (cutoffs: <3, 3+, 5.5+, 11+, 23+ mi) */
+.cal-cell.has-completed-run.tier-1 {
+  background: #f0fdf7;
+  border-color: #bbf7d0;
+}
+.cal-cell.has-completed-run.tier-1 .cal-day-num { color: #059669; }
+.cal-cell.has-completed-run.tier-1 .cal-miles { color: #047857; }
+.cal-cell.has-completed-run.tier-1::after { background: #86efac; }
+
+.cal-cell.has-completed-run.tier-2 {
+  background: #dcfce7;
+  border-color: #6ee7b7;
+}
+.cal-cell.has-completed-run.tier-2 .cal-day-num { color: #047857; }
+.cal-cell.has-completed-run.tier-2 .cal-miles { color: #065f46; }
+.cal-cell.has-completed-run.tier-2::after { background: #34d399; }
+
+.cal-cell.has-completed-run.tier-3 {
+  background: #a7f3d0;
+  border-color: #34d399;
+}
+.cal-cell.has-completed-run.tier-3 .cal-day-num { color: #065f46; }
+.cal-cell.has-completed-run.tier-3 .cal-miles { color: #064e3b; }
+.cal-cell.has-completed-run.tier-3::after { background: #10b981; }
+
+.cal-cell.has-completed-run.tier-4 {
+  background: #059669;
+  border-color: #047857;
+}
+.cal-cell.has-completed-run.tier-4 .cal-day-num { color: rgba(255, 255, 255, 0.88); }
+.cal-cell.has-completed-run.tier-4 .cal-miles { color: #ffffff; }
+.cal-cell.has-completed-run.tier-4::after { background: #064e3b; }
+
+.cal-cell.has-completed-run.tier-5 {
+  background: #065f46;
+  border-color: #064e3b;
+}
+.cal-cell.has-completed-run.tier-5 .cal-day-num { color: rgba(255, 255, 255, 0.88); }
+.cal-cell.has-completed-run.tier-5 .cal-miles { color: #ffffff; }
+.cal-cell.has-completed-run.tier-5::after { background: #022c22; }
+
+/* Keep Today badge crisp on darker emerald cells */
+.cal-cell.today.has-completed-run.tier-4 .cal-day-num,
+.cal-cell.today.has-completed-run.tier-5 .cal-day-num {
+  background: #ffffff;
+  color: #064e3b;
+}
+
+/* Planned runs keep dashed sky-blue status with subtle depth on 3px bar */
+.cal-cell.has-planned-run.tier-1::after { background: #bae6fd; }
+.cal-cell.has-planned-run.tier-2::after { background: #7dd3fc; }
+.cal-cell.has-planned-run.tier-3::after { background: #38bdf8; }
+.cal-cell.has-planned-run.tier-4::after { background: #0284c7; }
+.cal-cell.has-planned-run.tier-5::after { background: #0369a1; }
+
+/* Race day 3px purple bottom bar */
+.cal-cell.has-race::after {
+  background: var(--race);
+}
+
+/* Compact Distance Scale Legend */
+.tier-scale-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.tier-scale-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+.tier-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tier-swatch {
+  width: 14px;
+  height: 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.tier-swatch.tier-1 { background: #f0fdf7; border-color: #bbf7d0; }
+.tier-swatch.tier-2 { background: #dcfce7; border-color: #6ee7b7; }
+.tier-swatch.tier-3 { background: #a7f3d0; border-color: #34d399; }
+.tier-swatch.tier-4 { background: #059669; border-color: #047857; }
+.tier-swatch.tier-5 { background: #065f46; border-color: #064e3b; }
+
+/* Log Row Depth Stripes & Subtle Distance Tier Tag */
+.run-row-item.is-completed.tier-1,
+.entry-item.completed-item.tier-1 { border-left-color: #86efac; }
+.run-row-item.is-completed.tier-2,
+.entry-item.completed-item.tier-2 { border-left-color: #34d399; }
+.run-row-item.is-completed.tier-3,
+.entry-item.completed-item.tier-3 { border-left-color: #10b981; }
+.run-row-item.is-completed.tier-4,
+.entry-item.completed-item.tier-4 { border-left-color: #059669; }
+.run-row-item.is-completed.tier-5,
+.entry-item.completed-item.tier-5 { border-left-color: #065f46; }
+
+.run-row-left {
+  gap: 7px;
+}
+
+.run-row-date {
+  min-width: 72px;
+}
+
+.dist-tier-tag {
+  display: inline-block;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  background: rgba(15, 23, 42, 0.045);
+  padding: 1px 5px;
+  border-radius: 5px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.dist-tier-tag.tier-3 {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.dist-tier-tag.tier-4 {
+  color: #065f46;
+  background: rgba(5, 150, 105, 0.16);
+}
+
+.dist-tier-tag.tier-5 {
+  color: #064e3b;
+  background: rgba(6, 95, 70, 0.2);
+}
