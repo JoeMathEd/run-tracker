@@ -26,6 +26,7 @@ function requestGoogleCalendarToken() {
     const tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: GCAL_SCOPE,
+      include_granted_scopes: false,
       callback: (resp) => {
         if (resp.error) {
           reject(new Error(resp.error_description || resp.error));
@@ -41,7 +42,7 @@ function requestGoogleCalendarToken() {
       }
     });
 
-    tokenClient.requestAccessToken({ prompt: "" });
+    tokenClient.requestAccessToken({ prompt: "", include_granted_scopes: false });
   });
 }
 

@@ -28,6 +28,7 @@ function requestGoogleHealthToken() {
     const tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope: GOOGLE_HEALTH_SCOPE,
+      include_granted_scopes: false,
       callback: (resp) => {
         if (resp.error) {
           reject(new Error(resp.error_description || resp.error));
@@ -43,7 +44,7 @@ function requestGoogleHealthToken() {
       }
     });
 
-    tokenClient.requestAccessToken({ prompt: "" });
+    tokenClient.requestAccessToken({ prompt: "", include_granted_scopes: false });
   });
 }
 
@@ -127,6 +128,10 @@ async function fetchGoogleHealthRuns(accessToken, mode) {
       healthAccessToken = "";
       healthTokenExpiresAt = 0;
       throw new Error("Session expired. Tap Sync Health again to sign in.");
+    }
+    if (res.status === 403) {
+      healthAccessToken = "";
+      healthTokenExpiresAt = 0;
     }
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
