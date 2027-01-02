@@ -1,5 +1,8 @@
 let currentRaceStatus = "completed";
 let currentRaceFilter = "all";
+let upcomingRacesExpanded = false;
+let pastRacesExpanded = false;
+let currentRaceSummaryFilter = "all";
 
 const RACE_DEFAULTS = {
   "5k": { label: "5K", short: "5K", miles: 3.1, badgeClass: "badge-5k" },
@@ -21,10 +24,30 @@ function renderRaceBadge(category) {
 
 function setRaceFilter(filter) {
   currentRaceFilter = filter;
+  upcomingRacesExpanded = false;
+  pastRacesExpanded = false;
   document.querySelectorAll("#raceFilterRow .filter-chip").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.filter === filter);
   });
   renderRaces();
+}
+
+function toggleUpcomingRacesExpand() {
+  upcomingRacesExpanded = !upcomingRacesExpanded;
+  renderRaces();
+}
+
+function togglePastRacesExpand() {
+  pastRacesExpanded = !pastRacesExpanded;
+  renderRaces();
+}
+
+function setRaceSummaryFilter(filter) {
+  currentRaceSummaryFilter = filter;
+  document.querySelectorAll("#raceSummaryFilterRow .filter-chip").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.filter === filter);
+  });
+  renderRaceSummary();
 }
 
 function handleRaceCategoryChange() {
@@ -153,19 +176,6 @@ function deleteRace(raceId) {
 
 function renderRaces() {
   const allCompleted = appState.races.filter(r => r.status === "completed");
-  const hmTimed = allCompleted.filter(r => r.category === "half" && r.resultMin > 0);
-
-  document.getElementById("raceCountStat").textContent = allCompleted.length;
-  if (hmTimed.length > 0) {
-    const best = Math.min(...hmTimed.map(r => r.resultMin));
-    const avg = hmTimed.reduce((s, r) => s + r.resultMin, 0) / hmTimed.length;
-    document.getElementById("hmPrStat").textContent = formatRaceTime(best);
-    document.getElementById("hmAvgStat").textContent = formatRaceTime(avg);
-  } else {
-    document.getElementById("hmPrStat").textContent = "—";
-    document.getElementById("hmAvgStat").textContent = "—";
-  }
-
   const filtered = currentRaceFilter === "all"
     ? appState.races
     : appState.races.filter(r => r.category === currentRaceFilter);
@@ -178,12 +188,68 @@ function renderRaces() {
     .filter(r => r.status === "planned")
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  // Dynamic top 3-stat strip reacting to the active distance filter
+  const statCategory = currentRaceFilter === "all" ? "half" : currentRaceFilter;
+  const statMeta = RACE_DEFAULTS[statCategory] || RACE_DEFAULTS.other;
+  const statTimed = allCompleted.filter(r => r.category === statCategory && r.resultMin > 0);
+
+  const countLabelEl = document.getElementById("raceCountStatLabel");
+  const prLabelEl = document.getElementById("hmPrStatLabel");
+  const avgLabelEl = document.getElementById("hmAvgStatLabel");
+
+  document.getElementById("raceCountStat").textContent = currentRaceFilter === "all"
+    ? allCompleted.length
+    : completed.length;
+
+  if (countLabelEl) {
+    countLabelEl.textContent = currentRaceFilter === "all" ? "Completed" : `${statMeta.short} Done`;
+  }
+  if (prLabelEl) {
+    prLabelEl.textContent = statCategory === "half" ? "HM PR (13.1)" : `${statMeta.label} PR`;
+  }
+  if (avgLabelEl) {
+    avgLabelEl.textContent = statCategory === "half" ? "HM Avg" : `${statMeta.label} Avg`;
+  }
+
+  if (statTimed.length > 0) {
+    const best = Math.min(...statTimed.map(r => r.resultMin));
+    const avg = statTimed.reduce((s, r) => s + r.resultMin, 0) / statTimed.length;
+    document.getElementById("hmPrStat").textContent = formatRaceTime(best);
+    document.getElementById("hmAvgStat").textContent = formatRaceTime(avg);
+  } else {
+    document.getElementById("hmPrStat").textContent = "—";
+    document.getElementById("hmAvgStat").textContent = "—";
+  }
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  const oneYearAhead = new Date(today);
+  oneYearAhead.setFullYear(today.getFullYear() + 1);
+
+  const fiveYearsAgo = new Date(today);
+  fiveYearsAgo.setFullYear(today.getFullYear() - 5);
+
+  // Upcoming Races: default within 12 months, capped at 5
+  const upcomingWithinYear = upcoming.filter(r => fromDateKey(r.date) <= oneYearAhead);
+  const defaultUpcomingPool = upcomingWithinYear.length > 0 ? upcomingWithinYear : upcoming;
+  const visibleUpcoming = upcomingRacesExpanded ? upcoming : defaultUpcomingPool.slice(0, 5);
+  const hasMoreUpcoming = upcoming.length > visibleUpcoming.length || upcomingRacesExpanded && upcoming.length > Math.min(defaultUpcomingPool.length, 5);
+
+  const upcomingSub = document.getElementById("upcomingRacesSubtitle");
+  if (upcomingSub) {
+    if (upcoming.length === 0) {
+      upcomingSub.textContent = "Next 12 months";
+    } else if (!upcomingRacesExpanded && visibleUpcoming.length < upcoming.length) {
+      upcomingSub.textContent = `Showing ${visibleUpcoming.length} of ${upcoming.length} · Next 12 mo`;
+    } else {
+      upcomingSub.textContent = `${upcoming.length} upcoming`;
+    }
+  }
+
   const upcomingEl = document.getElementById("upcomingRacesList");
-  upcomingEl.innerHTML = upcoming.length
-    ? upcoming.map(r => {
+  upcomingEl.innerHTML = visibleUpcoming.length
+    ? visibleUpcoming.map(r => {
         const diffDays = Math.ceil((fromDateKey(r.date) - today) / 86400000);
         const countdown = diffDays > 0 ? `${diffDays}d away` : diffDays === 0 ? "Today!" : "Past due";
         const details = [
@@ -212,9 +278,39 @@ function renderRaces() {
       }).join("")
     : `<div class="empty-state">No upcoming races match this filter.</div>`;
 
+  const upcomingFooter = document.getElementById("upcomingRacesFooter");
+  const upcomingExpandBtn = document.getElementById("upcomingRacesExpandBtn");
+  if (upcomingFooter && upcomingExpandBtn) {
+    if (hasMoreUpcoming) {
+      upcomingFooter.style.display = "block";
+      upcomingExpandBtn.textContent = upcomingRacesExpanded
+        ? "Show next 5"
+        : `Show all (${upcoming.length} upcoming)`;
+    } else {
+      upcomingFooter.style.display = "none";
+    }
+  }
+
+  // Past Results: default within 5 years, capped at 5 (fallback to latest 5 if all older)
+  const pastWithin5Y = completed.filter(r => fromDateKey(r.date) >= fiveYearsAgo);
+  const defaultPastPool = pastWithin5Y.length > 0 ? pastWithin5Y : completed;
+  const visiblePast = pastRacesExpanded ? completed : defaultPastPool.slice(0, 5);
+  const hasMorePast = completed.length > visiblePast.length || (pastRacesExpanded && completed.length > Math.min(defaultPastPool.length, 5));
+
+  const pastSub = document.getElementById("pastRacesSubtitle");
+  if (pastSub) {
+    if (completed.length === 0) {
+      pastSub.textContent = "Last 5 years";
+    } else if (!pastRacesExpanded && visiblePast.length < completed.length) {
+      pastSub.textContent = `Showing ${visiblePast.length} of ${completed.length} · Last 5 yrs`;
+    } else {
+      pastSub.textContent = `${completed.length} completed`;
+    }
+  }
+
   const pastEl = document.getElementById("pastRacesList");
-  pastEl.innerHTML = completed.length
-    ? completed.map(r => {
+  pastEl.innerHTML = visiblePast.length
+    ? visiblePast.map(r => {
         const timeStr = r.resultMin ? formatRaceTime(r.resultMin) : "No result";
         const paceStr = r.resultMin && r.distance ? formatPace(r.resultMin / r.distance) : "";
         const details = [
@@ -243,4 +339,174 @@ function renderRaces() {
         `;
       }).join("")
     : `<div class="empty-state">No completed races match this filter.</div>`;
+
+  const pastFooter = document.getElementById("pastRacesFooter");
+  const pastExpandBtn = document.getElementById("pastRacesExpandBtn");
+  if (pastFooter && pastExpandBtn) {
+    if (hasMorePast) {
+      pastFooter.style.display = "block";
+      pastExpandBtn.textContent = pastRacesExpanded
+        ? "Show recent 5"
+        : `Show all (${completed.length} past)`;
+    } else {
+      pastFooter.style.display = "none";
+    }
+  }
+
+  renderRaceSummary();
+}
+
+function renderRaceSummary() {
+  const statsEl = document.getElementById("raceSummaryStats");
+  const contentEl = document.getElementById("raceSummaryContent");
+  const subtitleEl = document.getElementById("raceSummarySubtitle");
+  if (!statsEl || !contentEl) return;
+
+  const allCompleted = (appState.races || []).filter(r => r.status === "completed");
+
+  if (currentRaceSummaryFilter === "all") {
+    const totalRaces = allCompleted.length;
+    const totalMiles = allCompleted.reduce((s, r) => s + Number(r.distance || 0), 0);
+
+    const byYear = {};
+    for (const r of allCompleted) {
+      if (!r.date || !/^\d{4}/.test(r.date)) continue;
+      const yr = r.date.slice(0, 4);
+      if (!byYear[yr]) byYear[yr] = { year: yr, races: [], miles: 0 };
+      byYear[yr].races.push(r);
+      byYear[yr].miles += Number(r.distance || 0);
+    }
+
+    const years = Object.values(byYear).sort((a, b) => b.year.localeCompare(a.year));
+
+    if (subtitleEl) {
+      subtitleEl.textContent = years.length
+        ? `${years.length} active year${years.length === 1 ? "" : "s"} · Sorted by distance`
+        : "Completed races by year";
+    }
+
+    statsEl.innerHTML = `
+      <div class="summary-stat stat-race">
+        <span class="stat-value">${totalRaces}</span>
+        <span class="stat-label">Total Races</span>
+      </div>
+      <div class="summary-stat stat-race">
+        <span class="stat-value">${formatMiles(totalMiles)}</span>
+        <span class="stat-label">Race Miles</span>
+      </div>
+      <div class="summary-stat stat-race">
+        <span class="stat-value">${years.length}</span>
+        <span class="stat-label">Active Years</span>
+      </div>
+    `;
+
+    if (years.length === 0) {
+      contentEl.innerHTML = `<div class="empty-state">No completed races logged yet.</div>`;
+      return;
+    }
+
+    contentEl.innerHTML = years.map(y => {
+      // Sort squares longest distance first so biggest races anchor the left
+      const sortedRaces = [...y.races].sort((a, b) => Number(b.distance || 0) - Number(a.distance || 0));
+      const squares = sortedRaces.map(r => {
+        const cat = RACE_DEFAULTS[r.category] ? r.category : "other";
+        const meta = RACE_DEFAULTS[cat];
+        const tip = `${r.name} (${meta.label}${r.resultMin ? " · " + formatRaceTime(r.resultMin) : ""})`;
+        return `<span class="race-sq cat-${cat}" title="${escapeHtml(tip)}"></span>`;
+      }).join("");
+
+      const countTxt = `${y.races.length} ${y.races.length === 1 ? "race" : "races"}`;
+      return `
+        <div class="race-year-row">
+          <div class="monthly-row-top">
+            <span class="monthly-month-label">${y.year}</span>
+            <div class="monthly-metrics">
+              <span class="monthly-primary">${countTxt}</span>
+              <span class="monthly-secondary">${formatMiles(y.miles)} mi</span>
+            </div>
+          </div>
+          <div class="monthly-squares-row" aria-label="${countTxt} in ${y.year}">${squares}</div>
+        </div>
+      `;
+    }).join("");
+    return;
+  }
+
+  // Individual distance summary & finish-time progression
+  const meta = RACE_DEFAULTS[currentRaceSummaryFilter] || RACE_DEFAULTS.other;
+  const distRaces = allCompleted
+    .filter(r => r.category === currentRaceSummaryFilter)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const timed = distRaces.filter(r => r.resultMin > 0);
+
+  const bestMin = timed.length > 0 ? Math.min(...timed.map(r => r.resultMin)) : null;
+  const slowMin = timed.length > 0 ? Math.max(...timed.map(r => r.resultMin)) : null;
+  const avgMin = timed.length > 0 ? timed.reduce((s, r) => s + r.resultMin, 0) / timed.length : null;
+  const totalTimedMi = timed.reduce((s, r) => s + Number(r.distance || 0), 0);
+  const avgPaceStr = timed.length > 0 && totalTimedMi > 0
+    ? formatPace(timed.reduce((s, r) => s + r.resultMin, 0) / totalTimedMi)
+    : "—";
+
+  if (subtitleEl) {
+    subtitleEl.textContent = timed.length > 0
+      ? `${meta.label} progression · Avg pace ${avgPaceStr}`
+      : `${meta.label} results`;
+  }
+
+  statsEl.innerHTML = `
+    <div class="summary-stat stat-race">
+      <span class="stat-value">${distRaces.length}</span>
+      <span class="stat-label">Completed</span>
+    </div>
+    <div class="summary-stat stat-race">
+      <span class="stat-value">${bestMin ? formatRaceTime(bestMin) : "—"}</span>
+      <span class="stat-label">PR</span>
+    </div>
+    <div class="summary-stat stat-race">
+      <span class="stat-value">${avgMin ? formatRaceTime(avgMin) : "—"}</span>
+      <span class="stat-label">Avg Time</span>
+    </div>
+  `;
+
+  if (distRaces.length === 0) {
+    contentEl.innerHTML = `<div class="empty-state">No completed ${meta.label} races logged yet.</div>`;
+    return;
+  }
+
+  const span = slowMin && bestMin ? Math.max(slowMin - bestMin, 1) : 1;
+
+  contentEl.innerHTML = distRaces.map(r => {
+    const isPr = bestMin !== null && r.resultMin === bestMin;
+    const timeStr = r.resultMin ? formatRaceTime(r.resultMin) : "No time";
+    const paceStr = r.resultMin && r.distance ? formatPace(r.resultMin / r.distance) : "";
+
+    // Faster time = longer bar (65% to 100% range so all timed races look crisp)
+    let barPct = 0;
+    if (r.resultMin > 0) {
+      barPct = slowMin === bestMin
+        ? 100
+        : Math.round(55 + ((slowMin - r.resultMin) / span) * 45);
+    }
+
+    return `
+      <div class="race-perf-row ${isPr ? "is-pr" : ""}">
+        <div class="monthly-row-top">
+          <div class="race-perf-title-wrap">
+            <span class="race-perf-name">${escapeHtml(r.name)}</span>
+            ${isPr ? `<span class="race-pr-pill">PR</span>` : ""}
+          </div>
+          <div class="monthly-metrics">
+            <span class="monthly-primary">${timeStr}</span>
+            ${paceStr ? `<span class="monthly-pace-pill race-pace-pill">${paceStr}</span>` : ""}
+          </div>
+        </div>
+        <div class="race-perf-meta">${r.date}${r.location ? " · " + escapeHtml(r.location) : ""}</div>
+        ${barPct > 0 ? `
+          <div class="monthly-bar-track">
+            <div class="monthly-bar-fill race-perf-fill ${isPr ? "is-pr" : ""}" style="width: ${barPct}%;"></div>
+          </div>
+        ` : ""}
+      </div>
+    `;
+  }).join("");
 }

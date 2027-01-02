@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=16">
+  <link rel="stylesheet" href="css/styles.css?v=17">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="mode-calendar">
@@ -300,15 +300,15 @@
         <div class="summary-strip">
           <div class="summary-stat stat-race">
             <span class="stat-value" id="raceCountStat">0</span>
-            <span class="stat-label">Completed</span>
+            <span class="stat-label" id="raceCountStatLabel">Completed</span>
           </div>
           <div class="summary-stat stat-race">
             <span class="stat-value" id="hmPrStat">—</span>
-            <span class="stat-label">HM PR (13.1)</span>
+            <span class="stat-label" id="hmPrStatLabel">HM PR (13.1)</span>
           </div>
           <div class="summary-stat stat-race">
             <span class="stat-value" id="hmAvgStat">—</span>
-            <span class="stat-label">HM Avg</span>
+            <span class="stat-label" id="hmAvgStatLabel">HM Avg</span>
           </div>
         </div>
 
@@ -445,15 +445,45 @@
       <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Upcoming Races</h2>
+          <span class="card-subtitle" id="upcomingRacesSubtitle">Next 12 months</span>
         </div>
         <div id="upcomingRacesList" class="entries-list"></div>
+        <div id="upcomingRacesFooter" class="monthly-footer" style="display:none;">
+          <button type="button" class="text-action-btn race-expand-btn" id="upcomingRacesExpandBtn" onclick="toggleUpcomingRacesExpand()">Show all</button>
+        </div>
       </div>
 
       <div class="card card-accent-race">
         <div class="card-header">
           <h2 class="card-title">Past Results</h2>
+          <span class="card-subtitle" id="pastRacesSubtitle">Last 5 years</span>
         </div>
         <div id="pastRacesList" class="entries-list"></div>
+        <div id="pastRacesFooter" class="monthly-footer" style="display:none;">
+          <button type="button" class="text-action-btn race-expand-btn" id="pastRacesExpandBtn" onclick="togglePastRacesExpand()">Show all</button>
+        </div>
+      </div>
+
+      <!-- Race Summary Card (All Yearly Pictogram / Individual Distance Progression) -->
+      <div class="card card-accent-race" id="raceSummaryCard">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Race Summary</h2>
+            <span class="card-subtitle" id="raceSummarySubtitle">Completed races by year</span>
+          </div>
+        </div>
+
+        <div class="filter-chip-row" id="raceSummaryFilterRow">
+          <button type="button" class="filter-chip active" data-filter="all" onclick="setRaceSummaryFilter('all')">All</button>
+          <button type="button" class="filter-chip" data-filter="5k" onclick="setRaceSummaryFilter('5k')">5K</button>
+          <button type="button" class="filter-chip" data-filter="10k" onclick="setRaceSummaryFilter('10k')">10K</button>
+          <button type="button" class="filter-chip" data-filter="half" onclick="setRaceSummaryFilter('half')">Half</button>
+          <button type="button" class="filter-chip" data-filter="marathon" onclick="setRaceSummaryFilter('marathon')">Marathon</button>
+          <button type="button" class="filter-chip" data-filter="other" onclick="setRaceSummaryFilter('other')">Other</button>
+        </div>
+
+        <div class="summary-strip race-summary-stats" id="raceSummaryStats"></div>
+        <div id="raceSummaryContent" class="monthly-list"></div>
       </div>
     </section>
 
@@ -489,12 +519,12 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="js/sync.js?v=16"></script>
-  <script src="js/health.js?v=16"></script>
-  <script src="js/gcal.js?v=16"></script>
-  <script src="js/ai.js?v=16"></script>
-  <script src="js/calendar.js?v=16"></script>
-  <script src="js/races.js?v=16"></script>
-  <script src="js/app.js?v=16"></script>
+  <script src="js/sync.js?v=17"></script>
+  <script src="js/health.js?v=17"></script>
+  <script src="js/gcal.js?v=17"></script>
+  <script src="js/ai.js?v=17"></script>
+  <script src="js/calendar.js?v=17"></script>
+  <script src="js/races.js?v=17"></script>
+  <script src="js/app.js?v=17"></script>
 </body>
 </html>

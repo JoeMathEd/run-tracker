@@ -1586,3 +1586,92 @@ body.mode-races {
 .monthly-day-sq.tier-3 { background: #10b981; border-color: #059669; }
 .monthly-day-sq.tier-4 { background: #047857; border-color: #065f46; }
 .monthly-day-sq.tier-5 { background: #064e3b; border-color: #022c22; }
+
+/* Race Feeds Expand Button & Race Summary Card */
+.race-expand-btn {
+  color: var(--race);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.race-summary-stats {
+  margin-top: 12px;
+}
+
+.race-year-row,
+.race-perf-row {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+}
+
+.race-perf-row.is-pr {
+  background: var(--race-bg);
+  border-color: var(--race-border);
+}
+
+.race-sq {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.race-sq.cat-5k { background: #22c55e; border-color: #16a34a; }
+.race-sq.cat-10k { background: #3b82f6; border-color: #2563eb; }
+.race-sq.cat-half { background: #8b5cf6; border-color: #7c3aed; }
+.race-sq.cat-marathon { background: #ef4444; border-color: #dc2626; }
+.race-sq.cat-other { background: #64748b; border-color: #475569; }
+
+.race-perf-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.race-perf-name {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.race-pr-pill {
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--race);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.race-perf-meta {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: -2px;
+}
+
+.race-pace-pill {
+  color: var(--race);
+  background: var(--race-bg);
+}
+
+.race-perf-fill {
+  background: linear-gradient(90deg, var(--race-soft) 0%, #a78bfa 100%);
+}
+
+.race-perf-fill.is-pr {
+  background: linear-gradient(90deg, var(--race) 0%, var(--race-soft) 100%);
+}
