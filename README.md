@@ -4,6 +4,19 @@ This is a lightweight, mobile-first web application for logging past and future 
 
 Features include a training calendar, monthly summaries, a dedicated multi-distance **Races** tab with per-race training prep and pace projections, one-tap **Google Health** workout syncing, **Google Calendar** event pushing, **Gemini AI** run planning and local race discovery, and real-time cross-device cloud sync via Firebase Realtime Database.
 
+---
+
+## Preview
+
+<p align="center">
+  <img src="run-tracker.gif" alt="Run Tracker App preview" width="320">
+</p>
+
+Live app: [joemathed.github.io/run-tracker](https://joemathed.github.io/run-tracker/)
+
+---
+
+
 ## Features
 
 * **Two-Tab Mobile-First UI:** Separate **Calendar** and **Races** views with current and upcoming runs, summary statistics, and visualization.
