@@ -3,6 +3,7 @@ let currentRaceFilter = "all";
 let upcomingRacesExpanded = false;
 let pastRacesExpanded = false;
 let currentRaceSummaryFilter = "all";
+const expandedRacePrepIds = new Set();
 
 const RACE_DEFAULTS = {
   "5k": { label: "5K", short: "5K", miles: 3.1, badgeClass: "badge-5k" },
@@ -174,8 +175,253 @@ function deleteRace(raceId) {
   showToast("Race deleted");
 }
 
+function toggleRacePrep(raceId) {
+  if (expandedRacePrepIds.has(raceId)) {
+    expandedRacePrepIds.delete(raceId);
+  } else {
+    expandedRacePrepIds.add(raceId);
+  }
+  renderRaces();
+}
+
+function getRacePrepConfig(race) {
+  const dist = Number(race.distance || 0);
+  const cat = race.category || "other";
+  if (cat === "5k" || (cat === "other" && dist < 4.5)) {
+    return { weeks: 4, targetWeeklyMi: 12, targetLongRatio: 1.0, baseRaceFactor: 0.94 };
+  }
+  if (cat === "10k" || (cat === "other" && dist < 9)) {
+    return { weeks: 6, targetWeeklyMi: 16, targetLongRatio: 0.95, baseRaceFactor: 0.97 };
+  }
+  if (cat === "half" || (cat === "other" && dist < 18)) {
+    return { weeks: 8, targetWeeklyMi: 20, targetLongRatio: 0.78, baseRaceFactor: 1.0 };
+  }
+  return { weeks: 12, targetWeeklyMi: 32, targetLongRatio: 0.75, baseRaceFactor: 1.03 };
+}
+
+function formatPaceDelta(deltaMinPerMi) {
+  const absSec = Math.round(Math.abs(deltaMinPerMi) * 60);
+  const m = Math.floor(absSec / 60);
+  const s = absSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}/mi`;
+}
+
+function analyzeRaceTraining(race) {
+  if (!race || !race.date || !/^\d{4}-\d{2}-\d{2}$/.test(race.date)) return null;
+
+  const cfg = getRacePrepConfig(race);
+  const raceDate = fromDateKey(race.date);
+  const endDate = new Date(raceDate);
+  endDate.setDate(endDate.getDate() - 1);
+  const startDate = new Date(raceDate);
+  startDate.setDate(startDate.getDate() - cfg.weeks * 7);
+
+  const startKey = toDateKey(startDate);
+  const endKey = toDateKey(endDate);
+
+  const runs = [];
+  for (const [dateKey, list] of Object.entries(appState.runs || {})) {
+    if (!Array.isArray(list) || dateKey < startKey || dateKey > endKey) continue;
+    for (const r of list) {
+      if (r.status === "planned") continue;
+      const dist = Number(r.distance || 0);
+      const dur = Number(r.durationMin || 0);
+      if (dist > 0) {
+        runs.push({
+          date: dateKey,
+          distance: dist,
+          durationMin: dur > 0 ? dur : 0,
+          pace: dur > 0 ? dur / dist : 0
+        });
+      }
+    }
+  }
+
+  runs.sort((a, b) => a.date.localeCompare(b.date));
+
+  const runCount = runs.length;
+  const runsPerWeek = runCount / cfg.weeks;
+  const totalMiles = runs.reduce((s, r) => s + r.distance, 0);
+  const weeklyMiles = totalMiles / cfg.weeks;
+  const longestRun = runCount > 0 ? Math.max(...runs.map(r => r.distance)) : 0;
+  const raceDist = Number(race.distance || 0);
+  const longRunPct = raceDist > 0 ? Math.round((longestRun / raceDist) * 100) : 0;
+
+  const timedRuns = runs.filter(r => r.durationMin > 0 && r.pace > 0);
+  const timedMiles = timedRuns.reduce((s, r) => s + r.distance, 0);
+  const timedDur = timedRuns.reduce((s, r) => s + r.durationMin, 0);
+  const avgPace = timedMiles > 0 ? timedDur / timedMiles : 0;
+
+  // Hybrid Projected Pace Model (Pace + Weekly Volume + Frequency + Long-Run Coverage)
+  let projectedPace = null;
+  let projectedTimeMin = null;
+  let confidence = "Low";
+
+  if (timedRuns.length >= 3 && avgPace > 0 && raceDist > 0) {
+    // 1. Blended baseline pace: 70% distance-weighted avg + 30% fastest quartile
+    const sortedPaces = [...timedRuns].sort((a, b) => a.pace - b.pace);
+    const fastCount = Math.max(1, Math.ceil(sortedPaces.length * 0.25));
+    const fastSlice = sortedPaces.slice(0, fastCount);
+    const fastPace = fastSlice.reduce((s, r) => s + r.pace, 0) / fastSlice.length;
+    const basePace = 0.70 * avgPace + 0.30 * fastPace;
+
+    // 2. Weekly volume adjustment (diminishing-returns bonus above target, penalty below)
+    const volRatio = weeklyMiles / cfg.targetWeeklyMi;
+    const volAdj = volRatio >= 1
+      ? -0.04 * (1 - Math.exp(-0.8 * (volRatio - 1)))
+      : 0.08 * Math.min(1, 1 - volRatio);
+
+    // 3. Run frequency consistency adjustment
+    const freqAdj = runsPerWeek >= 3
+      ? -0.015 * Math.min(1, (runsPerWeek - 3) / 2)
+      : 0.025 * Math.min(1, (3 - runsPerWeek) / 2);
+
+    // 4. Long-run coverage penalty if longest run falls well short of target ratio
+    const longRatio = longestRun / raceDist;
+    const longAdj = longRatio >= cfg.targetLongRatio
+      ? 0
+      : 0.09 * Math.min(1, (cfg.targetLongRatio - longRatio) / cfg.targetLongRatio);
+
+    const multiplier = Math.max(0.86, Math.min(1.22, cfg.baseRaceFactor + volAdj + freqAdj + longAdj));
+    projectedPace = basePace * multiplier;
+    projectedTimeMin = projectedPace * raceDist;
+
+    if (timedRuns.length >= Math.max(8, cfg.weeks * 2) && longRatio >= cfg.targetLongRatio * 0.85) {
+      confidence = "High";
+    } else if (timedRuns.length >= Math.max(5, cfg.weeks)) {
+      confidence = "Medium";
+    } else {
+      confidence = "Low";
+    }
+  }
+
+  const fmtShort = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const windowLabel = `${cfg.weeks}-week build · ${fmtShort(startDate)} – ${fmtShort(endDate)}`;
+
+  return {
+    windowLabel,
+    runs,
+    runCount,
+    runsPerWeek,
+    totalMiles,
+    weeklyMiles,
+    longestRun,
+    longRunPct,
+    avgPace,
+    projectedPace,
+    projectedTimeMin,
+    confidence
+  };
+}
+
+function renderRacePrepDrawer(race) {
+  const prep = analyzeRaceTraining(race);
+  if (!prep) return "";
+
+  if (prep.runCount === 0) {
+    return `
+      <div class="race-prep-drawer">
+        <div class="race-prep-header">
+          <span>${prep.windowLabel}</span>
+        </div>
+        <div class="race-prep-empty">No completed training runs logged in this window yet.</div>
+      </div>
+    `;
+  }
+
+  const squares = prep.runs.map(r => {
+    const tier = typeof getRunDistanceTier === "function"
+      ? getRunDistanceTier(r.distance)
+      : { className: "tier-2", label: "" };
+    const tip = `${r.date}: ${formatMiles(r.distance)} mi${r.pace > 0 ? " @ " + formatPace(r.pace) : ""}`;
+    return `<span class="monthly-day-sq ${tier.className}" title="${escapeHtml(tip)}"></span>`;
+  }).join("");
+
+  let projectionHtml = "";
+  if (prep.projectedPace && prep.projectedTimeMin) {
+    const confClass = `conf-${prep.confidence.toLowerCase()}`;
+    const projPaceStr = formatPace(prep.projectedPace);
+    const projTimeStr = formatRaceTime(prep.projectedTimeMin);
+
+    if (race.status === "completed" && race.resultMin > 0 && race.distance > 0) {
+      const actualPace = race.resultMin / race.distance;
+      const actualPaceStr = formatPace(actualPace);
+      const actualTimeStr = formatRaceTime(race.resultMin);
+
+      let deltaNote = "";
+      if (prep.avgPace > 0) {
+        const diff = actualPace - prep.avgPace;
+        if (Math.abs(diff) < 0.02) {
+          deltaNote = "Race pace matched your training average";
+        } else if (diff < 0) {
+          deltaNote = `Race was ${formatPaceDelta(diff)} faster than training avg`;
+        } else {
+          deltaNote = `Race was ${formatPaceDelta(diff)} slower than training avg`;
+        }
+      }
+
+      projectionHtml = `
+        <div class="race-prep-proj">
+          <div class="race-prep-proj-row">
+            <span><strong>Projected:</strong> ~${projPaceStr} (${projTimeStr})</span>
+            <span class="prep-conf-pill ${confClass}">${prep.confidence}</span>
+          </div>
+          <div class="race-prep-proj-row">
+            <span><strong>Actual:</strong> ${actualPaceStr} (${actualTimeStr})</span>
+          </div>
+          ${deltaNote ? `<div class="race-prep-delta">${deltaNote}</div>` : ""}
+        </div>
+      `;
+    } else {
+      projectionHtml = `
+        <div class="race-prep-proj">
+          <div class="race-prep-proj-row">
+            <span><strong>Projected:</strong> ~${projPaceStr} (est. ${projTimeStr})</span>
+            <span class="prep-conf-pill ${confClass}">${prep.confidence}</span>
+          </div>
+        </div>
+      `;
+    }
+  } else {
+    projectionHtml = `
+      <div class="race-prep-proj race-prep-proj-muted">
+        Log at least 3 timed runs in this window for a pace projection.
+      </div>
+    `;
+  }
+
+  return `
+    <div class="race-prep-drawer">
+      <div class="race-prep-header">
+        <span>${prep.windowLabel}</span>
+        <span>${prep.weeklyMiles.toFixed(1)} mi/wk avg</span>
+      </div>
+
+      <div class="race-prep-stats">
+        <div class="race-prep-stat">
+          <span class="race-prep-val">${prep.runCount}</span>
+          <span class="race-prep-lbl">Runs (${prep.runsPerWeek.toFixed(1)}/wk)</span>
+        </div>
+        <div class="race-prep-stat">
+          <span class="race-prep-val">${formatMiles(prep.totalMiles)} mi</span>
+          <span class="race-prep-lbl">Long ${formatMiles(prep.longestRun)} (${prep.longRunPct}%)</span>
+        </div>
+        <div class="race-prep-stat">
+          <span class="race-prep-val">${prep.avgPace > 0 ? formatPace(prep.avgPace).replace(" /mi", "") : "—"}</span>
+          <span class="race-prep-lbl">Avg Pace (/mi)</span>
+        </div>
+      </div>
+
+      ${projectionHtml}
+
+      <div class="race-prep-squares-wrap">
+        <div class="monthly-squares-row" aria-label="${prep.runCount} training runs">${squares}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderRaces() {
-  const allCompleted = appState.races.filter(r => r.status === "completed");
   const filtered = currentRaceFilter === "all"
     ? appState.races
     : appState.races.filter(r => r.category === currentRaceFilter);
@@ -187,39 +433,6 @@ function renderRaces() {
   const upcoming = filtered
     .filter(r => r.status === "planned")
     .sort((a, b) => a.date.localeCompare(b.date));
-
-  // Dynamic top 3-stat strip reacting to the active distance filter
-  const statCategory = currentRaceFilter === "all" ? "half" : currentRaceFilter;
-  const statMeta = RACE_DEFAULTS[statCategory] || RACE_DEFAULTS.other;
-  const statTimed = allCompleted.filter(r => r.category === statCategory && r.resultMin > 0);
-
-  const countLabelEl = document.getElementById("raceCountStatLabel");
-  const prLabelEl = document.getElementById("hmPrStatLabel");
-  const avgLabelEl = document.getElementById("hmAvgStatLabel");
-
-  document.getElementById("raceCountStat").textContent = currentRaceFilter === "all"
-    ? allCompleted.length
-    : completed.length;
-
-  if (countLabelEl) {
-    countLabelEl.textContent = currentRaceFilter === "all" ? "Completed" : `${statMeta.short} Done`;
-  }
-  if (prLabelEl) {
-    prLabelEl.textContent = statCategory === "half" ? "HM PR (13.1)" : `${statMeta.label} PR`;
-  }
-  if (avgLabelEl) {
-    avgLabelEl.textContent = statCategory === "half" ? "HM Avg" : `${statMeta.label} Avg`;
-  }
-
-  if (statTimed.length > 0) {
-    const best = Math.min(...statTimed.map(r => r.resultMin));
-    const avg = statTimed.reduce((s, r) => s + r.resultMin, 0) / statTimed.length;
-    document.getElementById("hmPrStat").textContent = formatRaceTime(best);
-    document.getElementById("hmAvgStat").textContent = formatRaceTime(avg);
-  } else {
-    document.getElementById("hmPrStat").textContent = "—";
-    document.getElementById("hmAvgStat").textContent = "—";
-  }
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -234,7 +447,7 @@ function renderRaces() {
   const upcomingWithinYear = upcoming.filter(r => fromDateKey(r.date) <= oneYearAhead);
   const defaultUpcomingPool = upcomingWithinYear.length > 0 ? upcomingWithinYear : upcoming;
   const visibleUpcoming = upcomingRacesExpanded ? upcoming : defaultUpcomingPool.slice(0, 5);
-  const hasMoreUpcoming = upcoming.length > visibleUpcoming.length || upcomingRacesExpanded && upcoming.length > Math.min(defaultUpcomingPool.length, 5);
+  const hasMoreUpcoming = upcoming.length > visibleUpcoming.length || (upcomingRacesExpanded && upcoming.length > Math.min(defaultUpcomingPool.length, 5));
 
   const upcomingSub = document.getElementById("upcomingRacesSubtitle");
   if (upcomingSub) {
@@ -262,17 +475,22 @@ function renderRaces() {
         const linkHtml = r.url
           ? ` · <a class="race-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">Link ↗</a>`
           : "";
+        const isOpen = expandedRacePrepIds.has(r.id);
         return `
-          <div class="entry-item race-item planned-item">
-            <div>
-              <div class="entry-main">${renderRaceBadge(r.category)}${escapeHtml(r.name)}</div>
-              <div class="entry-sub">${details}${linkHtml}</div>
+          <div class="entry-item race-item planned-item race-entry-card">
+            <div class="race-entry-top">
+              <div>
+                <div class="entry-main">${renderRaceBadge(r.category)}${escapeHtml(r.name)}</div>
+                <div class="entry-sub">${details}${linkHtml}</div>
+              </div>
+              <div class="entry-actions">
+                <button type="button" class="icon-btn prep-toggle-btn ${isOpen ? "active" : ""}" onclick="toggleRacePrep('${r.id}')" title="Training prep summary">📊 Prep</button>
+                <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
+                <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
+                <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
+              </div>
             </div>
-            <div class="entry-actions">
-              <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
-              <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
-              <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
-            </div>
+            ${isOpen ? renderRacePrepDrawer(r) : ""}
           </div>
         `;
       }).join("")
@@ -324,17 +542,22 @@ function renderRaces() {
         const linkHtml = r.url
           ? ` · <a class="race-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener">Link ↗</a>`
           : "";
+        const isOpen = expandedRacePrepIds.has(r.id);
         return `
-          <div class="entry-item race-item">
-            <div>
-              <div class="entry-main">${renderRaceBadge(r.category)}${escapeHtml(r.name)}</div>
-              <div class="entry-sub">${details}${linkHtml}</div>
+          <div class="entry-item race-item race-entry-card">
+            <div class="race-entry-top">
+              <div>
+                <div class="entry-main">${renderRaceBadge(r.category)}${escapeHtml(r.name)}</div>
+                <div class="entry-sub">${details}${linkHtml}</div>
+              </div>
+              <div class="entry-actions">
+                <button type="button" class="icon-btn prep-toggle-btn ${isOpen ? "active" : ""}" onclick="toggleRacePrep('${r.id}')" title="Training prep summary">📊 Prep</button>
+                <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
+                <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
+                <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
+              </div>
             </div>
-            <div class="entry-actions">
-              <button type="button" class="icon-btn cal-push-btn ${r.gcalEventId ? "synced" : ""}" onclick="pushRaceToGoogleCalendar('${r.id}', this)" title="${r.gcalEventId ? "Update in Google Calendar" : "Push to Google Calendar"}">${r.gcalEventId ? "📅✓" : "📅"}</button>
-              <button type="button" class="icon-btn" onclick="editRace('${r.id}')">Edit</button>
-              <button type="button" class="icon-btn danger" onclick="deleteRace('${r.id}')">✕</button>
-            </div>
+            ${isOpen ? renderRacePrepDrawer(r) : ""}
           </div>
         `;
       }).join("")
@@ -406,7 +629,6 @@ function renderRaceSummary() {
     }
 
     contentEl.innerHTML = years.map(y => {
-      // Sort squares longest distance first so biggest races anchor the left
       const sortedRaces = [...y.races].sort((a, b) => Number(b.distance || 0) - Number(a.distance || 0));
       const squares = sortedRaces.map(r => {
         const cat = RACE_DEFAULTS[r.category] ? r.category : "other";
@@ -480,7 +702,6 @@ function renderRaceSummary() {
     const timeStr = r.resultMin ? formatRaceTime(r.resultMin) : "No time";
     const paceStr = r.resultMin && r.distance ? formatPace(r.resultMin / r.distance) : "";
 
-    // Faster time = longer bar (65% to 100% range so all timed races look crisp)
     let barPct = 0;
     if (r.resultMin > 0) {
       barPct = slowMin === bestMin

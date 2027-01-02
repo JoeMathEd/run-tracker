@@ -1675,3 +1675,134 @@ body.mode-races {
 .race-perf-fill.is-pr {
   background: linear-gradient(90deg, var(--race) 0%, var(--race-soft) 100%);
 }
+
+/* Per-Race Training Prep Collapsible Drawer */
+.race-entry-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.race-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.prep-toggle-btn {
+  border-color: var(--race-border);
+  background: var(--race-bg);
+  color: var(--race);
+  font-weight: 700;
+}
+
+.prep-toggle-btn.active {
+  background: var(--race);
+  color: #ffffff;
+  border-color: var(--race);
+}
+
+.race-prep-drawer {
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.race-prep-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.race-prep-empty {
+  font-size: 0.76rem;
+  color: var(--muted);
+  padding: 2px 0;
+}
+
+.race-prep-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.race-prep-stat {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 5px;
+  text-align: center;
+}
+
+.race-prep-val {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.race-prep-lbl {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.race-prep-proj {
+  background: #ffffff;
+  border: 1px solid var(--race-border);
+  border-left: 3px solid var(--race);
+  border-radius: 9px;
+  padding: 7px 9px;
+  font-size: 0.76rem;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.race-prep-proj-muted {
+  color: var(--muted);
+  border-left-color: var(--muted);
+  border-color: var(--border);
+}
+
+.race-prep-proj-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.race-prep-delta {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--race);
+}
+
+.prep-conf-pill {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.prep-conf-pill.conf-high { background: var(--done-bg); color: var(--done-dark); }
+.prep-conf-pill.conf-medium { background: #fef3c7; color: #92400e; }
+.prep-conf-pill.conf-low { background: #f1f5f9; color: #475569; }
+
+.race-prep-squares-wrap {
+  padding-top: 2px;
+}
